@@ -2,6 +2,8 @@
 
 Status: plan (grilling session, 2026-10-11, updated 2026-10-12). Builds on [docs/mvp.md](./mvp.md). Does not change the MVP dogfood loop until the slices below land.
 
+TA-60 revised the project roles described in this plan. See [the current project and ticket relationships](../CONTEXT.md#relationships).
+
 ## 1. Goal
 
 One person has one account, used from work and home. They see the projects they own and the projects they have been added to. Work and Personal are a private filter over that list. The server is local today; the rules below are the ones to enforce once it is reachable from another machine.

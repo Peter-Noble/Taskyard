@@ -24,6 +24,7 @@ vi.mock('@taskyard/core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@taskyard/core')>(),
   getDb: vi.fn(() => ({})),
   listTasks: vi.fn(() => []),
+  staffProjectIds: vi.fn(() => ['project-id']),
   personFromToken: vi.fn(),
 }));
 

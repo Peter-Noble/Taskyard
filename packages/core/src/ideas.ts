@@ -4,7 +4,6 @@ import {
   collections,
   ideaActivity,
   ideas,
-  projectGuests,
   threads,
   type TaskyardDb,
 } from '@taskyard/db';
@@ -21,7 +20,8 @@ import type {
   PromoteIdeaRequest,
   UpdateIdeaRequest,
 } from '@taskyard/protocol';
-import { createProject, listProjects } from './projects.js';
+import { createOwnedProject, listProjects } from './projects.js';
+import { canWorkOnProject } from './project-access.js';
 
 export class IdeaError extends Error {
   readonly statusCode: number;
@@ -177,19 +177,7 @@ function formatActivity(row: IdeaActivityRow): IdeaActivity {
 
 function canReadIdea(db: TaskyardDb, row: IdeaRow, personId: string): boolean {
   if (row.ownerId === personId) return true;
-  if (!row.promotedProjectId) return false;
-  return Boolean(
-    db
-      .select({ personId: projectGuests.personId })
-      .from(projectGuests)
-      .where(
-        and(
-          eq(projectGuests.projectId, row.promotedProjectId),
-          eq(projectGuests.personId, personId),
-        ),
-      )
-      .get(),
-  );
+  return Boolean(row.promotedProjectId && canWorkOnProject(db, personId, row.promotedProjectId));
 }
 
 export function canReadIdeaId(db: TaskyardDb, id: string, personId: string): boolean {
@@ -358,7 +346,7 @@ export function promoteIdea(
 ) {
   const existing = requireOwnedIdea(db, id, personId);
   if (existing.promotedProjectId) {
-    const project = listProjects(db, { includeArchived: true }).find(
+    const project = listProjects(db, { includeArchived: true, personId }).find(
       (item) => item.id === existing.promotedProjectId,
     );
     if (!project) throw new IdeaError('Promoted project not found.', 500);
@@ -373,11 +361,12 @@ export function promoteIdea(
   const now = new Date();
 
   const project = db.transaction((tx) => {
-    const created = createProject(tx as unknown as TaskyardDb, {
+    const created = createOwnedProject(tx, {
       name: req.name?.trim() || existing.title,
       repo_url: req.repo_url,
       default_branch: req.default_branch,
-    });
+    }, personId);
+    if (!created) throw new IdeaError('Only project owners can create projects.', 403);
     collectionIds.forEach((collectionId, index) => {
       tx.insert(collectionProjects).values({ collectionId, projectId: created.id, sortOrder: index }).run();
     });

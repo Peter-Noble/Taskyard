@@ -12,11 +12,12 @@ export function requireThreadRead(req: Request, id: string): ThreadAccess {
   const gate = requireFullSession(req);
   if (!gate.ok) return gate;
 
-  const thread = getThreadDetail(getDb(), id);
-  if (!thread) return { ok: false, response: jsonError('Thread not found', 404) };
-  if (thread.idea_id && !canReadThread(getDb(), id, gate.person.id)) {
+  const db = getDb();
+  if (!canReadThread(db, id, gate.person.id)) {
     return { ok: false, response: jsonError('Thread not found', 404) };
   }
+  const thread = getThreadDetail(db, id);
+  if (!thread) return { ok: false, response: jsonError('Thread not found', 404) };
   return { ok: true, thread, personId: gate.person.id };
 }
 

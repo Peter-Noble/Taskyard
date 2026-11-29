@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { countPeople, getDb, personFromToken, type PersonRecord } from '@taskyard/core';
+import { countPeople, getDb, isProjectStaff, listProjectRoles, needsFirstProject, personFromToken, type PersonRecord } from '@taskyard/core';
 
 export const SESSION_COOKIE = 'taskyard_session';
 
@@ -7,11 +7,14 @@ export type SessionPerson = {
   id: string;
   username: string;
   displayName: string;
+  internalAccess: boolean;
+  canCreateProject: boolean;
 };
 
 export type WebGate =
   | { kind: 'setup' }
   | { kind: 'login' }
+  | { kind: 'first-project' }
   | { kind: 'change-password'; username: string; displayName: string }
   | { kind: 'app'; person: SessionPerson };
 
@@ -48,12 +51,16 @@ export function readWebGate(token: string | undefined): WebGate {
       displayName: session.person.displayName,
     };
   }
+  if (needsFirstProject(db, session.person.id)) return { kind: 'first-project' };
+  const roles = listProjectRoles(db, session.person.id);
   return {
     kind: 'app',
     person: {
       id: session.person.id,
       username: session.person.username,
       displayName: session.person.displayName,
+      internalAccess: roles.some(({ role }) => isProjectStaff(role)),
+      canCreateProject: roles.some(({ role }) => role === 'owner'),
     },
   };
 }

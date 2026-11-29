@@ -2,6 +2,7 @@ import type { CreateThreadRequest, ThreadState } from '@taskyard/protocol';
 import {
   createThread,
   getDb,
+  getTaskProjectId,
   IdeaError,
   listThreads,
   NoMachineAvailableError,
@@ -38,8 +39,12 @@ export async function POST(req: Request) {
   if (!body.prompt?.trim() && !body.task_id && !body.idea_id) {
     return jsonError('prompt, task_id, or idea_id is required');
   }
+  if (body.project_id && !gate.projectIds.includes(body.project_id)) return jsonError('Project not found', 404);
 
   const db = getDb();
+  if (body.project_id && body.task_id && getTaskProjectId(db, body.task_id) !== body.project_id) {
+    return jsonError('Task not found in this project', 404);
+  }
   try {
     const thread = await createThread(db, body, gate.person.id);
     return jsonOk({ thread }, 201);

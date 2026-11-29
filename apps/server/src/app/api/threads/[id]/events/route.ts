@@ -8,5 +8,5 @@ export async function GET(req: Request, { params }: Params) {
   const access = requireThreadRead(req, id);
   if (!access.ok) return access.response;
   const since = new URL(req.url).searchParams.get('since');
-  return threadEventsSse(id, since);
+  return threadEventsSse(id, access.personId, since);
 }

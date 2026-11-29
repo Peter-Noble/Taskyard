@@ -18,9 +18,10 @@ export async function POST(req: Request, { params }: Params) {
   if (!Array.isArray(body.ids) || body.ids.some((item) => typeof item !== 'string')) {
     return jsonError('ids is required');
   }
+  if (body.ids.some((id) => !gate.projectIds.includes(id))) return jsonError('Project not found.', 404);
   try {
     const collection = reorderCollectionProjects(getDb(), gate.personId, id, body.ids);
-    return jsonOk({ collection: collectionJson(collection) });
+    return jsonOk({ collection: collectionJson(collection, gate.projectIds) });
   } catch (err) {
     return collectionErrorResponse(err, 'Failed to reorder the collection');
   }

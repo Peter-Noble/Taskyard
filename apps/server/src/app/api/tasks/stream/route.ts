@@ -11,5 +11,6 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const projectId = params.get('project_id')?.trim();
   if (!projectId) return jsonError('project_id is required', 400);
-  return projectTasksSse(projectId, params.get('include_dependencies') === '1');
+  if (!gate.projectIds.includes(projectId)) return jsonError('Project not found', 404);
+  return projectTasksSse(projectId, gate.person.id, params.get('include_dependencies') === '1');
 }

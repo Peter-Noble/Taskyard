@@ -1,10 +1,10 @@
-import { ideas, projects, tasks, threads } from '@taskyard/db';
+import { ideas, projectAccess, projects, tasks, threads } from '@taskyard/db';
 import { and, asc, count, eq, inArray, max, ne, notInArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { TaskyardDb } from '@taskyard/db';
 import type { CreateProjectRequest, ProjectTaskCounts, UpdateProjectRequest } from '@taskyard/protocol';
-import { readProjectsJson } from './paths.js';
 import { formatProject } from './format.js';
+import { getProjectRole, isProjectStaff, listProjectRoles, needsFirstProject, ownsAProject } from './project-access.js';
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -34,22 +34,6 @@ function assertRepoUrl(repoUrl: string | null | undefined): string | null {
     throw new ProjectError('Repository URL must use HTTPS');
   }
   return normalized;
-}
-
-export function seedProjectsIfEmpty(db: TaskyardDb): void {
-  const row = db.select({ value: count() }).from(projects).get();
-  if ((row?.value ?? 0) > 0) return;
-
-  for (const p of readProjectsJson()) {
-    db.insert(projects)
-      .values({
-        id: p.id ?? randomUUID(),
-        name: p.name,
-        repoUrl: assertRepoUrl(p.repo_url),
-        defaultBranch: p.default_branch ?? 'main',
-      })
-      .run();
-  }
 }
 
 const TASK_COUNT_STATUSES = ['backlog', 'ready', 'in_progress', 'review', 'merge', 'waiting'] as const;
@@ -101,7 +85,7 @@ function projectOrder() {
   return [asc(projects.sortOrder), asc(projects.createdAt)] as const;
 }
 
-function presentProjects(db: TaskyardDb, rows: Array<typeof projects.$inferSelect>) {
+function presentProjects(db: TaskyardDb, rows: Array<typeof projects.$inferSelect>, personId?: string) {
   const counts = taskCountsByProject(db);
   const origins = rows.length
     ? db
@@ -119,21 +103,21 @@ function presentProjects(db: TaskyardDb, rows: Array<typeof projects.$inferSelec
       task_counts: counts.get(row.id) ?? emptyTaskCounts(),
       origin_idea_id: origin?.id ?? null,
       origin_idea_short_id: origin?.shortId ?? null,
+      ...(personId ? { role: getProjectRole(db, personId, row.id) } : {}),
     };
   });
 }
 
-export function listProjects(db: TaskyardDb, opts?: { includeArchived?: boolean }) {
-  const rows = opts?.includeArchived
-    ? db.select().from(projects).orderBy(...projectOrder()).all()
-    : db
-        .select()
-        .from(projects)
-        .where(eq(projects.archived, false))
-        .orderBy(...projectOrder())
-        .all();
-
-  return presentProjects(db, rows);
+export function listProjects(db: TaskyardDb, opts?: { includeArchived?: boolean; personId?: string }) {
+  const conditions = [];
+  if (!opts?.includeArchived) conditions.push(eq(projects.archived, false));
+  if (opts?.personId) {
+    const ids = listProjectRoles(db, opts.personId)
+      .filter(({ role }) => isProjectStaff(role)).map(({ projectId }) => projectId);
+    conditions.push(inArray(projects.id, ids));
+  }
+  const rows = db.select().from(projects).where(and(...conditions)).orderBy(...projectOrder()).all();
+  return presentProjects(db, rows, opts?.personId);
 }
 
 export function getProjectById(db: TaskyardDb, id: string) {
@@ -172,6 +156,30 @@ export function createProject(db: TaskyardDb, req: CreateProjectRequest) {
 
   const row = getProjectById(db, id)!;
   return presentProjects(db, [row])[0]!;
+}
+
+export function createOwnedProject(
+  db: TaskyardDb,
+  req: CreateProjectRequest,
+  personId: string,
+  allowFirstProject = false,
+) {
+  return db.transaction((tx) => {
+    const firstProject = allowFirstProject && needsFirstProject(tx, personId);
+    if (!firstProject && !ownsAProject(tx, personId)) return null;
+
+    const project = createProject(tx, req);
+    const projectIds = firstProject
+      ? tx.select({ id: projects.id }).from(projects).all().map(({ id }) => id)
+      : [project.id];
+    for (const projectId of projectIds) {
+      tx.insert(projectAccess).values({ projectId, personId, role: 'owner' }).onConflictDoUpdate({
+        target: [projectAccess.projectId, projectAccess.personId],
+        set: { role: 'owner' },
+      }).run();
+    }
+    return { ...project, role: 'owner' as const };
+  }, { behavior: 'immediate' });
 }
 
 /** Places `ids` in that order, leaving every other project in its current slot. */

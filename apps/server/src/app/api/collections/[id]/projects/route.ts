@@ -15,9 +15,10 @@ export async function POST(req: Request, { params }: Params) {
     return jsonError('Invalid JSON');
   }
   if (typeof body.project_id !== 'string' || !body.project_id) return jsonError('project_id is required');
+  if (!gate.projectIds.includes(body.project_id)) return jsonError('Project not found.', 404);
   try {
     const collection = addProjectToCollection(getDb(), gate.personId, id, body.project_id);
-    return jsonOk({ collection: collectionJson(collection) });
+    return jsonOk({ collection: collectionJson(collection, gate.projectIds) });
   } catch (err) {
     return collectionErrorResponse(err, 'Failed to add the project');
   }
@@ -29,9 +30,10 @@ export async function DELETE(req: Request, { params }: Params) {
   const { id } = await params;
   const projectId = new URL(req.url).searchParams.get('project_id');
   if (!projectId) return jsonError('project_id is required');
+  if (!gate.projectIds.includes(projectId)) return jsonError('Project not found.', 404);
   try {
     const collection = removeProjectFromCollection(getDb(), gate.personId, id, projectId);
-    return jsonOk({ collection: collectionJson(collection) });
+    return jsonOk({ collection: collectionJson(collection, gate.projectIds) });
   } catch (err) {
     return collectionErrorResponse(err, 'Failed to remove the project');
   }

@@ -349,7 +349,7 @@ export function IdeasClient({
                       View project
                     </Link>
                   ) : null}
-                  {selected.can_write && selected.status === 'active' ? (
+                  {person?.canCreateProject && selected.can_write && selected.status === 'active' ? (
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => setPromoteOpen(true)}>
                       Promote to project
                     </button>

@@ -4853,3 +4853,167 @@ html:has(body.launcher-page) {
     grid-template-columns: 220px minmax(0, 1fr);
   }
 }
+.tickets-page {
+  width: min(100%, 1140px);
+  margin-inline: auto;
+  overflow: auto;
+}
+
+.tickets-heading,
+.ticket-actions,
+.project-access-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.tickets-heading {
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+.tickets-heading h1,
+.ticket-panel h2 {
+  margin: 0;
+}
+
+.tickets-heading select {
+  min-width: min(240px, 100%);
+}
+
+.tickets-workspace {
+  display: grid;
+  grid-template-columns: minmax(220px, 295px) minmax(0, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.ticket-list {
+  border-right: 1px solid var(--border);
+}
+
+.ticket-list-actions,
+.ticket-list li a {
+  padding: var(--space-3) var(--space-4);
+}
+
+.ticket-list ul,
+.ticket-discussion ol,
+.project-access-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ticket-list li {
+  border-top: 1px solid var(--border);
+}
+
+.ticket-list li a {
+  display: grid;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.ticket-list li a:hover,
+.ticket-list li a[aria-current] {
+  background: var(--surface-elevated);
+}
+
+.ticket-list li a[aria-current] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.ticket-list li a span,
+.ticket-comment-heading time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ticket-panel {
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.ticket-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.ticket-form .form-field {
+  width: 100%;
+}
+
+.ticket-form .form-help {
+  margin: 0;
+}
+
+.ticket-text {
+  margin: var(--space-3) 0 var(--space-5);
+  white-space: pre-wrap;
+}
+
+.ticket-triage,
+.ticket-discussion,
+.project-access-editor {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.ticket-triage {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.ticket-actions .form-field,
+.project-access-form .form-field {
+  margin: 0;
+}
+
+.ticket-comment-heading,
+.project-access-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ticket-discussion h3,
+.project-access-editor h3 {
+  margin: 0 0 var(--space-3);
+}
+
+.project-access-list {
+  margin-bottom: var(--space-4);
+}
+
+.project-access-list li {
+  min-height: 32px;
+}
+
+.project-access-role {
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+@media (max-width: 720px) {
+  .tickets-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticket-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    max-height: 38vh;
+    overflow-y: auto;
+  }
+
+  .ticket-panel {
+    padding: var(--space-4);
+  }
+}

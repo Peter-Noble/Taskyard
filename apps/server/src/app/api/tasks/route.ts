@@ -1,5 +1,5 @@
 import type { CreateTaskRequest, TaskStatus } from '@taskyard/protocol';
-import { createTask, getDb, listTasks } from '@taskyard/core';
+import { createTask, getDb, getTaskProjectId, listTasks } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession, sessionActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   const db = getDb();
   const params = new URL(req.url).searchParams;
   const projectId = params.get('project_id') ?? undefined;
+  if (projectId && !gate.projectIds.includes(projectId)) return jsonError('Project not found', 404);
   const statusParam = params.get('status');
   const parentParam = params.has('parent_id') ? params.get('parent_id') : undefined;
 
@@ -35,9 +36,10 @@ export async function GET(req: Request) {
 
   const filters: {
     projectId?: string;
+    projectIds: string[];
     status?: TaskStatus;
     parentId?: string | null;
-  } = {};
+  } = { projectIds: gate.projectIds };
   if (projectId) filters.projectId = projectId;
   if (status) filters.status = status;
   if (parentParam !== undefined) {
@@ -61,8 +63,12 @@ export async function POST(req: Request) {
   if (!body.title?.trim() || !body.project_id) {
     return jsonError('title and project_id are required');
   }
+  if (!gate.projectIds.includes(body.project_id)) return jsonError('Project not found', 404);
 
   const db = getDb();
+  if (body.parent_id && getTaskProjectId(db, body.parent_id) !== body.project_id) {
+    return jsonError('Parent task not found in this project', 404);
+  }
   try {
     const task = createTask(db, body, sessionActor(gate));
     return jsonOk({ task }, 201);

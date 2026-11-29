@@ -306,16 +306,57 @@ if (!hasTable('collection_ideas')) {
   console.log('created collection_ideas');
 }
 
-if (!hasTable('project_guests')) {
-  db.exec(`
-    CREATE TABLE project_guests (
-      project_id text NOT NULL REFERENCES projects(id),
-      person_id text NOT NULL REFERENCES people(id),
-      PRIMARY KEY (project_id, person_id)
-    );
-  `);
-  console.log('created project_guests');
-}
+db.transaction(() => {
+  if (!hasTable('project_access')) {
+    db.exec(`
+      CREATE TABLE project_access (
+        project_id text NOT NULL REFERENCES projects(id),
+        person_id text NOT NULL REFERENCES people(id),
+        role text NOT NULL,
+        PRIMARY KEY (project_id, person_id)
+      );
+      CREATE INDEX project_access_person_idx ON project_access(person_id);
+
+      INSERT INTO project_access (project_id, person_id, role)
+      SELECT projects.id, first_person.id, 'owner'
+      FROM projects
+      CROSS JOIN (SELECT id FROM people ORDER BY created_at, rowid LIMIT 1) AS first_person;
+    `);
+  }
+  if (hasTable('project_guests')) {
+    db.exec(`
+      INSERT OR IGNORE INTO project_access (project_id, person_id, role)
+      SELECT project_id, person_id, 'member' FROM project_guests;
+      DROP TABLE project_guests;
+    `);
+  }
+})();
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tickets (
+    id text PRIMARY KEY NOT NULL,
+    project_id text NOT NULL REFERENCES projects(id),
+    author_id text NOT NULL REFERENCES people(id),
+    author_name text NOT NULL,
+    title text NOT NULL,
+    description text NOT NULL,
+    type text NOT NULL,
+    status text NOT NULL DEFAULT 'open',
+    task_id text REFERENCES tasks(id) ON DELETE SET NULL,
+    created_at integer NOT NULL,
+    updated_at integer NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS tickets_project_updated_idx ON tickets(project_id, updated_at);
+  CREATE TABLE IF NOT EXISTS ticket_comments (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    ticket_id text NOT NULL REFERENCES tickets(id),
+    author_id text NOT NULL REFERENCES people(id),
+    author_name text NOT NULL,
+    text text NOT NULL,
+    created_at integer NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS ticket_comments_ticket_idx ON ticket_comments(ticket_id);
+`);
 
 const ideaThreadCols = columns('threads');
 if (!ideaThreadCols.has('idea_id')) {

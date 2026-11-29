@@ -10,7 +10,10 @@ export type ProjectTaskCounts = {
   waiting: number;
 };
 
+export type ProjectRole = 'owner' | 'member' | 'guest';
+
 export type Project = {
+  role?: Exclude<ProjectRole, 'guest'>;
   id: string;
   name: string;
   repo_url: string | null;

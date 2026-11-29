@@ -1,0 +1,179 @@
+import { createSession, createTask, getDb, getProjectRole, getTaskById } from '@taskyard/core';
+import { people, threads } from '@taskyard/db';
+import { createTestDb, type TestDbContext } from '@taskyard/test-utils';
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as setup from '@/app/api/auth/setup/route';
+import * as access from '@/app/api/projects/[id]/access/route';
+import * as project from '@/app/api/projects/[id]/route';
+import * as projects from '@/app/api/projects/route';
+import * as search from '@/app/api/search/route';
+import * as tasks from '@/app/api/tasks/route';
+import * as task from '@/app/api/tasks/[id]/route';
+import * as taskStream from '@/app/api/tasks/stream/route';
+import * as thread from '@/app/api/threads/[id]/route';
+import * as tickets from '@/app/api/tickets/route';
+import * as ticket from '@/app/api/tickets/[id]/route';
+import * as comments from '@/app/api/tickets/[id]/comments/route';
+import * as ticketTask from '@/app/api/tickets/[id]/task/route';
+import { readWebGate } from '@/lib/web-session';
+import { middleware } from '@/middleware';
+
+vi.mock('@taskyard/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@taskyard/core')>(),
+  getDb: vi.fn(),
+}));
+
+function request(path: string, token?: string, method = 'GET', body?: object) {
+  return new NextRequest(`http://localhost${path}`, {
+    method,
+    headers: {
+      ...(token ? { Cookie: `taskyard_session=${token}` } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+function params(id: string) {
+  return { params: Promise.resolve({ id }) };
+}
+
+describe('ticket and project access', () => {
+  let context: TestDbContext;
+
+  beforeEach(() => {
+    context = createTestDb();
+    vi.mocked(getDb).mockReturnValue(context.db);
+  });
+  afterEach(() => context.cleanup());
+
+  function account(id: string, createdAt = new Date()) {
+    context.db.insert(people).values({ id, username: id, displayName: id, passwordHash: 'fixture', createdAt }).run();
+    return createSession(context.db, id, { kind: 'web', mustChangePassword: false }).token;
+  }
+
+  async function addProject(token: string, name: string) {
+    const response = await projects.POST(request('/api/projects', token, 'POST', { name }));
+    expect(response.status).toBe(201);
+    return (await response.json()).project.id as string;
+  }
+
+  async function grant(token: string, id: string, username: string, role: 'member' | 'guest' | null) {
+    const res = await access.PUT(
+      request(`/api/projects/${id}/access`, token, 'PUT', { username, role }),
+      params(id),
+    );
+    expect(res.status).toBe(200);
+  }
+
+  async function report(token: string, id: string, title: string) {
+    const res = await tickets.POST(request('/api/tickets', token, 'POST', {
+      project_id: id, title, type: 'bug', description: 'A report.',
+    }));
+    expect(res.status).toBe(201);
+    return (await res.json()).ticket.id as string;
+  }
+
+  it('gates first sign-in on project creation and makes the creator its owner', async () => {
+    const res = await setup.POST(request('/api/auth/setup', undefined, 'POST', {
+      username: 'first', display_name: 'First Person', password: 'a-test-password',
+    }));
+    expect(res.status).toBe(201);
+    const token = /^taskyard_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
+    expect(token).toBeTruthy();
+    expect(readWebGate(token)).toEqual({ kind: 'first-project' });
+    expect(middleware(request('/api/people', token)).status).toBe(403);
+    expect(middleware(request('/api/tickets', token)).status).toBe(403);
+    expect(middleware(request('/api/projects', token, 'POST')).headers.get('x-middleware-next')).toBe('1');
+    const another = account('another');
+    expect((await projects.POST(request('/api/projects', another, 'POST', { name: 'Not first' }))).status).toBe(403);
+    const firstProject = await addProject(token!, 'First project');
+    const gate = readWebGate(token);
+    expect(gate).toMatchObject({ kind: 'app', person: { internalAccess: true, canCreateProject: true } });
+    if (gate.kind !== 'app') throw new Error('Expected the project owner session');
+    expect(getProjectRole(context.db, gate.person.id, firstProject)).toBe('owner');
+    const secondProject = await addProject(token!, 'Second project');
+    expect(getProjectRole(context.db, gate.person.id, secondProject)).toBe('owner');
+  });
+
+  it('shares ticket discussions and scopes internal data and actions by project role', async () => {
+    const owner = account('owner', new Date(1_000));
+    const guest = account('guest');
+    const mixed = account('mixed');
+    const reports = await addProject(owner, 'Reports');
+    const work = await addProject(owner, 'Work');
+    const privateProject = await addProject(owner, 'Private');
+    await grant(owner, reports, 'guest', 'guest');
+    await grant(owner, reports, 'mixed', 'guest');
+    await grant(owner, work, 'mixed', 'member');
+
+    expect((await tickets.GET(request('/api/tickets'))).status).toBe(401);
+    expect(middleware(request('/dashboard', guest)).headers.get('location')).toBe('http://localhost/tickets');
+    expect(middleware(request('/api/people', guest)).status).toBe(403);
+    expect(middleware(request('/api/people', mixed)).status).toBe(403);
+    expect((await projects.POST(request('/api/projects', mixed, 'POST', { name: 'Unauthorized' }))).status).toBe(403);
+    expect((await project.PATCH(request('/api/projects/id', mixed, 'PATCH', { name: 'Unauthorized' }), params(work))).status).toBe(404);
+
+    const guestList = await (await tickets.GET(request('/api/tickets', guest))).json();
+    expect(guestList.projects).toEqual([{ id: reports, name: 'Reports', role: 'guest' }]);
+    const reportId = await report(guest, reports, 'Bug posted by Guest');
+    const privateId = await report(owner, privateProject, 'Private ticket');
+    expect((await ticket.GET(request('/api/tickets/id', mixed), params(privateId))).status).toBe(404);
+    expect((await tickets.GET(request(`/api/tickets?project_id=${privateProject}`, mixed))).status).toBe(404);
+    expect((await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', { status: 'closed' }), params(reportId))).status).toBe(403);
+    expect((await ticketTask.POST(request('/api/tickets/id/task', mixed, 'POST'), params(reportId))).status).toBe(403);
+    const secondGuestComment = await comments.POST(request('/api/tickets/id/comments', mixed, 'POST', { text: 'I see it too.' }), params(reportId));
+    expect(secondGuestComment.status).toBe(201);
+    const ownerComment = await comments.POST(request('/api/tickets/id/comments', owner, 'POST', { text: 'Thanks for the report.' }), params(reportId));
+    expect(ownerComment.status).toBe(201);
+
+    const workTask = createTask(context.db, { project_id: work, title: 'Visible needle' });
+    const privateTask = createTask(context.db, { project_id: privateProject, title: 'Private needle' });
+    const workReport = await report(owner, work, 'Work report');
+    const memberTriage = await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', {
+      status: 'closed', task_id: workTask.short_id,
+    }), params(workReport));
+    expect((await memberTriage.json()).ticket).toMatchObject({ status: 'closed', task: { id: workTask.id } });
+    const crossLink = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', { task_id: workTask.short_id }), params(reportId));
+    expect(crossLink.status).toBe(404);
+    const created = await ticketTask.POST(request('/api/tickets/id/task', owner, 'POST'), params(reportId));
+    expect(created.status).toBe(201);
+    const createdTicket = (await created.json()).ticket;
+    expect(createdTicket).toMatchObject({ status: 'open', task: { title: 'Bug posted by Guest' } });
+    expect((await ticketTask.POST(request('/api/tickets/id/task', owner, 'POST'), params(reportId))).status).toBe(409);
+
+    const anotherReport = await report(mixed, reports, 'Another report');
+    const link = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', {
+      task_id: createdTicket.task.short_id, status: 'planned',
+    }), params(anotherReport));
+    expect((await link.json()).ticket).toMatchObject({ status: 'planned', task: createdTicket.task });
+    expect(getTaskById(context.db, createdTicket.task.id)?.status).toBe('ready');
+    const guestView = (await (await ticket.GET(request('/api/tickets/id', guest), params(reportId))).json()).ticket;
+    expect(guestView.comments.map((comment: { author: string }) => comment.author)).toEqual(['mixed', 'owner']);
+    expect(guestView).not.toHaveProperty('task');
+
+    const internalProjects = (await (await projects.GET(request('/api/projects', mixed))).json()).projects;
+    expect(internalProjects.map((entry: { id: string }) => entry.id)).toEqual([work]);
+    const taskList = (await (await tasks.GET(request('/api/tasks', mixed))).json()).tasks;
+    expect(taskList.map((entry: { id: string }) => entry.id)).toEqual([workTask.id]);
+    expect((await task.GET(request('/api/tasks/id', mixed), params(createdTicket.task.short_id))).status).toBe(404);
+    expect((await task.GET(request('/api/tasks/id', mixed), params(privateTask.id))).status).toBe(404);
+    expect((await taskStream.GET(request(`/api/tasks/stream?project_id=${reports}`, mixed))).status).toBe(404);
+    const results = await (await search.GET(request('/api/search?q=needle&all_projects=1', mixed))).json();
+    expect(results.results.map((entry: { id: string }) => entry.id)).toEqual([workTask.id]);
+    context.db.insert(threads).values({ id: 'report-thread', projectId: reports, agentType: 'stub', branch: 'main', prompt: 'Internal' }).run();
+    expect((await thread.GET(request('/api/threads/id', mixed), params('report-thread'))).status).toBe(404);
+
+    await grant(owner, reports, 'mixed', null);
+    expect((await ticket.GET(request('/api/tickets/id', mixed), params(reportId))).status).toBe(404);
+    const history = (await (await ticket.GET(request('/api/tickets/id', guest), params(reportId))).json()).ticket;
+    expect(history.comments).toEqual(guestView.comments);
+
+    const stream = await taskStream.GET(request(`/api/tasks/stream?project_id=${work}`, mixed));
+    const reader = stream.body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await grant(owner, work, 'mixed', 'guest');
+    expect((await reader.read()).done).toBe(true);
+  });
+});

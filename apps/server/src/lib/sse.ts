@@ -1,7 +1,10 @@
 import type { TaskyardDb } from '@taskyard/db';
-import { canReadThread, getDb, listAllEvents, listProjectTaskDependencies, listTasks, listThreadEvents } from '@taskyard/core';
+import {
+  canReadThread, canWorkOnProject, getDb, listAllEvents, listProjectTaskDependencies,
+  listTasks, listThreadEvents, staffProjectIds,
+} from '@taskyard/core';
 
-type PollFn = (db: TaskyardDb, sinceId: number) => Array<{ id: number; skip?: boolean }>;
+type PollFn = (db: TaskyardDb, sinceId: number) => Array<{ id: number; skip?: boolean }> | null;
 
 export function createSseResponse(poll: PollFn, sinceParam: string | null): Response {
   const since = Number(sinceParam ?? '0');
@@ -16,6 +19,11 @@ export function createSseResponse(poll: PollFn, sinceParam: string | null): Resp
       const tick = () => {
         try {
           const items = poll(db, lastId);
+          if (!items) {
+            clearInterval(interval);
+            controller.close();
+            return;
+          }
           for (const item of items) {
             lastId = Math.max(lastId, item.id);
             if (!item.skip) controller.enqueue(encoder.encode(`data: ${JSON.stringify(item)}\n\n`));
@@ -25,8 +33,8 @@ export function createSseResponse(poll: PollFn, sinceParam: string | null): Resp
         }
       };
 
-      tick();
       interval = setInterval(tick, 1000);
+      tick();
     },
     cancel() {
       if (interval) clearInterval(interval);
@@ -42,27 +50,31 @@ export function createSseResponse(poll: PollFn, sinceParam: string | null): Resp
   });
 }
 
-export function threadEventsSse(threadId: string, sinceParam: string | null): Response {
+export function threadEventsSse(threadId: string, personId: string, sinceParam: string | null): Response {
   return createSseResponse(
-    (db, sinceId) => listThreadEvents(db, threadId, { sinceId, limit: 100 }),
+    (db, sinceId) => staffProjectIds(db, personId).length > 0 && canReadThread(db, threadId, personId)
+      ? listThreadEvents(db, threadId, { sinceId, limit: 100 })
+      : null,
     sinceParam,
   );
 }
 
 export function allEventsSse(sinceParam: string | null, personId: string): Response {
   return createSseResponse(
-    (db, sinceId) =>
-      listAllEvents(db, { sinceId, limit: 100 }).map((item) =>
+    (db, sinceId) => {
+      if (staffProjectIds(db, personId).length === 0) return null;
+      return listAllEvents(db, { sinceId, limit: 100 }).map((item) =>
         !item.thread_id || canReadThread(db, item.thread_id, personId)
           ? item
           : { id: item.id, skip: true },
-      ),
+      );
+    },
     sinceParam,
   );
 }
 
 /** Pushes the project task list whenever it changes. The first frame is the current list. */
-export function projectTasksSse(projectId: string, includeDependencies = false): Response {
+export function projectTasksSse(projectId: string, personId: string, includeDependencies = false): Response {
   const encoder = new TextEncoder();
   let interval: ReturnType<typeof setInterval> | undefined;
 
@@ -73,6 +85,11 @@ export function projectTasksSse(projectId: string, includeDependencies = false):
 
       const tick = () => {
         try {
+          if (!canWorkOnProject(db, personId, projectId)) {
+            clearInterval(interval);
+            controller.close();
+            return;
+          }
           const tasks = listTasks(db, { projectId });
           const payload = JSON.stringify(includeDependencies
             ? { tasks, dependencies: listProjectTaskDependencies(db, projectId) }
@@ -85,8 +102,8 @@ export function projectTasksSse(projectId: string, includeDependencies = false):
         }
       };
 
-      tick();
       interval = setInterval(tick, 1000);
+      tick();
     },
     cancel() {
       if (interval) clearInterval(interval);

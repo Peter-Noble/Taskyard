@@ -8,6 +8,7 @@ import { normalizePlacement, resolvePlacement } from './placement.js';
 import { releasePorts } from './port-registry.js';
 import { getEnvForAgent } from './vault.js';
 import { getProjectById, ProjectError } from './projects.js';
+import { canWorkOnProject, ownsAProject } from './project-access.js';
 import {
   hubSpawn,
   hubKill,
@@ -42,10 +43,21 @@ function threadNames(db: TaskyardDb, row: typeof threads.$inferSelect) {
   };
 }
 
-export function canReadThread(db: TaskyardDb, threadId: string, personId?: string): boolean {
-  const row = db.select({ ideaId: threads.ideaId }).from(threads).where(eq(threads.id, threadId)).get();
-  if (!row) return false;
-  return !row.ideaId || Boolean(personId && canReadIdeaId(db, row.ideaId, personId));
+function canReadThreadRow(
+  db: TaskyardDb,
+  row: Pick<typeof threads.$inferSelect, 'ideaId' | 'projectId'>,
+  personId?: string,
+): boolean {
+  if (!personId) return !row.ideaId;
+  if (row.projectId && !canWorkOnProject(db, personId, row.projectId)) return false;
+  if (row.ideaId) return canReadIdeaId(db, row.ideaId, personId);
+  return Boolean(row.projectId) || ownsAProject(db, personId);
+}
+
+export function canReadThread(db: TaskyardDb, threadId: string, personId: string): boolean {
+  const row = db.select({ ideaId: threads.ideaId, projectId: threads.projectId })
+    .from(threads).where(eq(threads.id, threadId)).get();
+  return Boolean(row && canReadThreadRow(db, row, personId));
 }
 
 export function listThreads(db: TaskyardDb, status?: ThreadState, personId?: string) {
@@ -54,7 +66,7 @@ export function listThreads(db: TaskyardDb, status?: ThreadState, personId?: str
     : db.select().from(threads).orderBy(desc(threads.createdAt)).all();
 
   return rows
-    .filter((row) => !row.ideaId || Boolean(personId && canReadIdeaId(db, row.ideaId, personId)))
+    .filter((row) => canReadThreadRow(db, row, personId))
     .map((row) => formatThread(row, threadNames(db, row)));
 }
 

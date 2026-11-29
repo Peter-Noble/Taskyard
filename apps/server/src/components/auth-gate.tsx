@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 type AuthGateState =
   | { kind: 'setup' }
   | { kind: 'login' }
+  | { kind: 'first-project' }
   | { kind: 'change-password'; username: string; displayName: string };
 
 async function readError(res: Response): Promise<string> {
@@ -17,12 +18,13 @@ async function readError(res: Response): Promise<string> {
 }
 
 function continueAfterAuth() {
-  if (window.location.pathname === '/activate') window.location.reload();
+  if (['/activate', '/tickets'].includes(window.location.pathname)) window.location.reload();
   else window.location.assign('/overview');
 }
 
 export function AuthGate({ gate }: { gate: AuthGateState }) {
   if (gate.kind === 'setup') return <SetupForm />;
+  if (gate.kind === 'first-project') return <FirstProjectForm />;
   if (gate.kind === 'change-password') return <PasswordForm username={gate.username} displayName={gate.displayName} />;
   return <LoginForm />;
 }
@@ -70,6 +72,45 @@ function SetupForm() {
       <Field label="Display name" value={displayName} onChange={setDisplayName} autoComplete="name" />
       <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="new-password" />
       <Field label="Confirm password" value={confirm} onChange={setConfirm} type="password" autoComplete="new-password" />
+    </AuthCard>
+  );
+}
+
+function FirstProjectForm() {
+  const [name, setName] = useState('');
+  const [repoUrl, setRepoUrl] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, repo_url: repoUrl.trim() || null }),
+      });
+      if (!res.ok) throw new Error(await readError(res));
+      window.location.assign('/overview');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the project.');
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard
+      title="Create your first project"
+      lead="Set up a project to open Taskyard. You’ll be its owner."
+      error={error}
+      onSubmit={submit}
+      pending={pending}
+      submitLabel="Create project"
+    >
+      <Field label="Project name" value={name} onChange={setName} autoComplete="off" />
+      <Field label="Repository URL (optional)" value={repoUrl} onChange={setRepoUrl} type="url" autoComplete="off" optional />
     </AuthCard>
   );
 }
@@ -199,12 +240,14 @@ function Field({
   onChange,
   type = 'text',
   autoComplete,
+  optional = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'password';
+  type?: 'text' | 'password' | 'url';
   autoComplete: string;
+  optional?: boolean;
 }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, '-');
   return (
@@ -217,7 +260,7 @@ function Field({
         value={value}
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
-        required
+        required={!optional}
       />
     </label>
   );

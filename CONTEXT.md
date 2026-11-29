@@ -21,8 +21,13 @@ The person who created a project.
 _Avoid_: admin
 
 **Guest**:
-A person added to one project by username.
-_Avoid_: member, collaborator, user
+A person with ticket access in a project.
+
+**Member**:
+A person with access to a project's internal work and ticket triage.
+
+**Ticket**:
+A bug report or feature request for a project, with a status and a discussion shared by everyone with access to the project's tickets.
 
 **Collection**:
 A named set of projects and ideas kept by one person and used to filter that person's view.
@@ -34,22 +39,22 @@ _Avoid_: chat, workspace
 
 ## Relationships
 
-- The first **Person** chooses their own password. Every later **Person** is created by someone already signed in, and must set a new password at the next login
-- A **Person** owns the **Projects** they create
-- An **Owner** can change a **Project**'s settings and who its **Guests** are
-- A **Guest** is added to one **Project** by username, and already has an account
-- A **Guest** can see that **Project** and work its tasks
-- A **Guest** cannot launch a **Thread** or change **Project** settings
+- The first **Person** chooses their password and creates the first **Project** before entering the app. An **Owner** can create later accounts, which must set a new password at their next login
+- An **Owner** can create more **Projects**, and owns each **Project** they create
+- An **Owner** can change a **Project**'s settings and grant or revoke **Member** or **Guest** access by username
+- A **Person** can hold a different role in each **Project**
+- A **Guest** can submit tickets and read or comment on any **Ticket** in that project
+- **Members** and **Owners** can triage a **Ticket** and link it to a **Task** in the same **Project**
 - A **Collection** belongs to one **Person**
 - A **Project** or **Idea** can sit in more than one of its owner's **Collections**
 - An **Idea** is private to its owner until promotion
-- A promoted **Idea** remains readable as the **Project**'s origin, including to that **Project**'s **Guests**, without exposing the owner's **Collections**
+- The **Project**'s **Members** and **Owner** can read its origin **Idea**. The idea creator's **Collections** are private
 - The command line on a machine is signed in as one **Person**
 
 ## Example dialogue
 
 > **Dev:** "If I add a **Guest** to a **Project**, what do they see?"
-> **Domain expert:** "That project. They can work its tasks. They cannot launch a thread."
+> **Domain expert:** "They can see the project's tickets, submit a ticket, and join the discussion on any ticket."
 
 ## Flagged ambiguities
 
