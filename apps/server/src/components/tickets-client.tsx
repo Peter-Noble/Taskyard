@@ -1,18 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState, type FormEvent } from 'react';
 import { TICKET_STATUSES, type Ticket, type TicketDetail, type TicketProject, type TicketStatus } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
+import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
+import { MarkdownMessage } from '@/components/markdown-message';
+import { useSessionPerson } from '@/components/providers';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
+import { ticketsHref } from '@/lib/ticket-url';
 
-const statusLabels: Record<TicketStatus, string> = { open: 'Open', planned: 'Planned', closed: 'Closed' };
+const statuses: Record<TicketStatus, { label: string; badge: string }> = {
+  open: { label: 'Open', badge: 'badge-task-ready' },
+  planned: { label: 'Planned', badge: 'badge-task-progress' },
+  closed: { label: 'Closed', badge: 'badge-task-done' },
+};
 
-function ticketsHref(projectId: string, ticketId?: string) {
-  const params = new URLSearchParams({ project: projectId });
-  if (ticketId) params.set('ticket', ticketId);
-  return `/tickets?${params}`;
+function ticketType(type: Ticket['type']) {
+  return type === 'bug' ? 'Bug' : 'Feature request';
 }
 
 async function saveTicket(url: string, method: 'POST' | 'PATCH', input?: object) {
@@ -25,84 +31,134 @@ async function saveTicket(url: string, method: 'POST' | 'PATCH', input?: object)
   return data.ticket;
 }
 
-export function TicketsClient({ projects, project, ticketId, projectUnavailable }: {
-  projects: TicketProject[];
-  project?: TicketProject;
-  ticketId?: string;
-  projectUnavailable: boolean;
-}) {
-  const router = useRouter();
+export function TicketsClient({ projects }: { projects: TicketProject[] }) {
+  const params = useSearchParams();
+  const projectId = params.get('project');
+  const ticketId = params.get('ticket');
+  const project = projects.find((item) => item.id === projectId);
   return (
     <AppShell>
-      <div className="tickets-page main-padded">
-        <header className="tickets-heading">
-          <h1>Tickets</h1>
-          {projects.length ? (
-            <label className="form-field">
-              <span className="form-label">Project</span>
-              <select className="form-select" value={project?.id ?? ''} onChange={(event) => router.push(ticketsHref(event.target.value))}>
-                {!project ? <option value="" disabled>Choose project</option> : null}
-                {projects.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-          ) : null}
-        </header>
-        {project ? <ProjectTickets key={project.id} project={project} ticketId={ticketId} /> : (
-          <p className="empty-state">{projectUnavailable ? 'Project unavailable.' : 'You have no projects with ticket access yet.'}</p>
-        )}
-      </div>
+      <TicketWorkspace key={projectId} projects={projects} project={project} ticketId={ticketId} />
     </AppShell>
   );
 }
 
-function ProjectTickets({ project, ticketId }: { project: TicketProject; ticketId?: string }) {
-  const router = useRouter();
+function TicketWorkspace({ projects, project, ticketId }: {
+  projects: TicketProject[];
+  project?: TicketProject;
+  ticketId: string | null;
+}) {
   const [creating, setCreating] = useState(false);
   const { data, loading, error, refresh } = useJsonFetch<{ tickets: Ticket[] }>(
-    `/api/tickets?project_id=${encodeURIComponent(project.id)}`,
+    '/api/tickets?project_id=' + encodeURIComponent(project?.id ?? ''),
+    5000,
+    Boolean(project),
   );
+  const firstTicketId = data?.tickets[0]?.id;
+  useEffect(() => {
+    if (!project || !firstTicketId || ticketId) return;
+    const current = new URLSearchParams(window.location.search);
+    if (current.get('project') === project.id && !current.has('ticket')) {
+      window.history.replaceState(null, '', ticketsHref(project.id, firstTicketId));
+    }
+  }, [project, firstTicketId, ticketId]);
 
-  function created(ticket: TicketDetail) {
-    setCreating(false);
-    void refresh();
-    router.push(ticketsHref(project.id, ticket.id));
+  function selectTicket(projectId: string, nextTicketId?: string) {
+    const href = ticketsHref(projectId, nextTicketId);
+    if (href !== window.location.pathname + window.location.search) {
+      window.history.pushState(null, '', href);
+    }
   }
 
   return (
-    <div className="tickets-workspace">
-      <aside className="ticket-list" aria-label="Project tickets">
-        <div className="ticket-list-actions">
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>New ticket</button>
-        </div>
-        {error ? <p className="empty-state" role="alert">Could not load tickets.</p> : loading ? (
-          <p className="empty-state">Loading tickets…</p>
-        ) : data?.tickets.length ? (
-          <ul>
-            {data.tickets.map((ticket) => (
-              <li key={ticket.id}>
-                <Link href={ticketsHref(project.id, ticket.id)} aria-current={!creating && ticketId === ticket.id ? 'page' : undefined} onClick={() => setCreating(false)}>
-                  <strong>{ticket.title}</strong>
-                  <span>{ticket.type === 'bug' ? 'Bug' : 'Feature request'} · {statusLabels[ticket.status]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="empty-state">No tickets yet.</p>}
-      </aside>
-      <section className="ticket-panel" aria-label={creating ? 'New ticket' : 'Ticket details'}>
-        {creating ? (
-          <NewTicketForm projectId={project.id} onCreated={created} onCancel={() => setCreating(false)} />
-        ) : ticketId ? (
-          <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
-        ) : <p className="empty-state">Select a ticket to view the discussion.</p>}
-      </section>
-    </div>
+    <>
+      <div className="discussion-workspace tickets-workspace">
+        <aside className="discussion-rail" aria-label="Project tickets">
+          <header className="panel-head task-rail-head discussion-rail-head">
+            <span className="task-rail-head-label">Tickets</span>
+            {projects.length ? (
+              <div className="task-rail-project-wrap">
+                <select
+                  className="form-select task-rail-project"
+                  aria-label="Project"
+                  value={project?.id ?? ''}
+                  onChange={(event) => selectTicket(event.target.value)}
+                >
+                  {!project ? <option value="" disabled>Choose project</option> : null}
+                  {projects.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+            ) : null}
+            <button type="button" className="btn btn-primary btn-rail-new" disabled={!project} onClick={() => setCreating(true)}>
+              New ticket
+            </button>
+          </header>
+          <div className="discussion-rail-body">
+            {error ? <p className="empty-state" role="alert">Could not load tickets.</p> : loading ? (
+              <p className="empty-state">Loading tickets…</p>
+            ) : project && !data?.tickets.length ? <p className="empty-state">No tickets yet.</p> : null}
+            {!error && project && data?.tickets.length ? (
+              <ul className="discussion-list">
+                {data.tickets.map((ticket) => (
+                  <li key={ticket.id}>
+                    <Link
+                      href={ticketsHref(project.id, ticket.id)}
+                      prefetch={false}
+                      className={ticketId === ticket.id ? 'is-selected' : undefined}
+                      aria-current={ticketId === ticket.id ? 'page' : undefined}
+                      onNavigate={(event) => {
+                        event.preventDefault();
+                        selectTicket(project.id, ticket.id);
+                      }}
+                    >
+                      <strong>{ticket.title}</strong>
+                      <span className="ticket-row-meta">
+                        {ticketType(ticket.type)}
+                        <span className={`badge ${statuses[ticket.status].badge}`}>{statuses[ticket.status].label}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </aside>
+        <section className="stream-panel discussion-panel" aria-label="Ticket detail">
+          {project && ticketId ? (
+            <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
+          ) : (
+            <>
+              <TicketHeader title="Select a ticket" />
+              <div className="stream-body">
+                <p className="empty-state discussion-empty">
+                  {project ? 'Choose a ticket from the rail or submit a new one.' : projects.length ? 'Choose a project with ticket access.' : 'You have no projects with ticket access yet.'}
+                </p>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+      {creating && project ? (
+        <NewTicketDialog
+          projectId={project.id}
+          onCreated={async (ticket) => {
+            setCreating(false);
+            const current = new URLSearchParams(window.location.search);
+            if (window.location.pathname === '/tickets' && current.get('project') === project.id) {
+              selectTicket(project.id, ticket.id);
+              await refresh();
+            }
+          }}
+          onCancel={() => setCreating(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
-function NewTicketForm({ projectId, onCreated, onCancel }: {
+function NewTicketDialog({ projectId, onCreated, onCancel }: {
   projectId: string;
-  onCreated: (ticket: TicketDetail) => void;
+  onCreated: (ticket: TicketDetail) => Promise<void>;
   onCancel: () => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -114,7 +170,7 @@ function NewTicketForm({ projectId, onCreated, onCancel }: {
     setError(null);
     setPending(true);
     try {
-      onCreated(await saveTicket('/api/tickets', 'POST', {
+      await onCreated(await saveTicket('/api/tickets', 'POST', {
         project_id: projectId,
         type: form.get('type'),
         title: form.get('title'),
@@ -128,30 +184,54 @@ function NewTicketForm({ projectId, onCreated, onCancel }: {
   }
 
   return (
-    <form className="ticket-form" onSubmit={submit}>
-      <h2>New ticket</h2>
-      <label className="form-field">
-        <span className="form-label">Type</span>
-        <select className="form-select" name="type">
-          <option value="bug">Bug</option>
-          <option value="feature">Feature request</option>
-        </select>
-      </label>
-      <label className="form-field">
-        <span className="form-label">Title</span>
-        <input className="form-input" name="title" maxLength={200} required />
-      </label>
-      <label className="form-field">
-        <span className="form-label">Description</span>
-        <textarea className="form-textarea" name="description" rows={6} maxLength={20000} required />
-      </label>
-      <p className="form-help">Everyone with ticket access to this project can read your report.</p>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <div className="ticket-actions">
-        <button type="submit" className="btn btn-primary" disabled={pending}>Submit ticket</button>
-        <button type="button" className="btn" disabled={pending} onClick={onCancel}>Cancel</button>
+    <div className="modal-overlay" role="presentation" onClick={() => { if (!pending) onCancel(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="new-ticket-title" onClick={(event) => event.stopPropagation()}>
+        <header className="modal-head"><h2 id="new-ticket-title">New ticket</h2></header>
+        <form onSubmit={submit}>
+          <div className="modal-body">
+            <label className="form-field">
+              <span className="form-label">Type</span>
+              <select className="form-select" name="type">
+                <option value="bug">Bug</option>
+                <option value="feature">Feature request</option>
+              </select>
+            </label>
+            <label className="form-field">
+              <span className="form-label">Title</span>
+              <input className="form-input" name="title" maxLength={200} required />
+            </label>
+            <label className="form-field">
+              <span className="form-label">Description</span>
+              <textarea className="form-textarea" name="description" rows={7} maxLength={20000} required />
+            </label>
+            <p className="form-help">Everyone with ticket access to this project can read your report.</p>
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
+          </div>
+          <footer className="modal-foot">
+            <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={pending}>Submit ticket</button>
+          </footer>
+        </form>
       </div>
-    </form>
+    </div>
+  );
+}
+
+function TicketHeader({ title, subtitle, children }: {
+  title: string;
+  subtitle?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <header className="panel-head stream-header">
+      <div className="stream-header-view">
+        <div className="stream-header-main">
+          <h2 className="stream-title">{title}</h2>
+          {subtitle ? <p className="stream-sub">{subtitle}</p> : null}
+        </div>
+        {children ? <div className="stream-header-actions">{children}</div> : null}
+      </div>
+    </header>
   );
 }
 
@@ -160,10 +240,12 @@ function TicketPanel({ id, project, onChanged }: {
   project: TicketProject;
   onChanged: () => Promise<void>;
 }) {
+  const person = useSessionPerson();
   const url = `/api/tickets/${encodeURIComponent(id)}`;
   const { data, loading, error, refresh } = useJsonFetch<{ ticket: TicketDetail }>(url);
   const [comment, setComment] = useState('');
   const [taskId, setTaskId] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const ticket = data?.ticket;
@@ -182,74 +264,90 @@ function TicketPanel({ id, project, onChanged }: {
     }
   }
 
-  if (loading) return <p className="empty-state">Loading ticket…</p>;
-  if (error || !ticket || ticket.project_id !== project.id) return <p className="empty-state">Ticket unavailable.</p>;
+  if (loading || error || !ticket || ticket.project_id !== project.id) {
+    return <TicketHeader title={loading ? 'Loading ticket…' : 'Ticket unavailable'} />;
+  }
+
+  const canTriage = project.role !== 'guest';
+  const status = statuses[ticket.status];
+  const taskHref = ticket.task && `/dashboard?task=${encodeURIComponent(ticket.task.short_id)}`;
 
   return (
     <>
-      <header className="ticket-detail-heading">
-        <h2>{ticket.title}</h2>
-        <p className="form-help">
-          {ticket.type === 'bug' ? 'Bug' : 'Feature request'} · {statusLabels[ticket.status]} · {ticket.author} · <time dateTime={ticket.created_at}>{new Date(ticket.created_at).toLocaleDateString()}</time>
-        </p>
-      </header>
-      <p className="ticket-text">{ticket.description}</p>
-      {project.role !== 'guest' ? (
-        <section className="ticket-triage" aria-label="Ticket triage">
-          <label className="form-field">
-            <span className="form-label">Status</span>
-            <select className="form-select" value={ticket.status} disabled={pending} onChange={(event) => void change('', 'PATCH', { status: event.target.value })}>
-              {TICKET_STATUSES.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+      <TicketHeader title={ticket.title} subtitle={`${ticketType(ticket.type)} · ${project.name}`}>
+        {canTriage ? (
+          <>
+            <button type="button" className="task-view-details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+              Details
+            </button>
+            <select className={`badge ${status.badge} task-view-status-badge`} aria-label="Status" value={ticket.status} disabled={pending} onChange={(event) => void change('', 'PATCH', { status: event.target.value })}>
+              {TICKET_STATUSES.map((value) => <option key={value} value={value}>{statuses[value].label}</option>)}
             </select>
-          </label>
-          {ticket.task ? (
-            <div className="ticket-actions">
-              <Link href={`/dashboard?task=${encodeURIComponent(ticket.task.short_id)}`}>{ticket.task.short_id} · {ticket.task.title}</Link>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => void change('', 'PATCH', { task_id: null })}>Unlink task</button>
-            </div>
-          ) : (
-            <button type="button" className="btn" disabled={pending} onClick={() => void change('/task', 'POST')}>Create task from ticket</button>
-          )}
-          <form className="ticket-actions" onSubmit={(event) => {
-            event.preventDefault();
-            void change('', 'PATCH', { task_id: taskId }, () => setTaskId(''));
-          }}>
-            <label className="form-field">
-              <span className="form-label">Existing task ID</span>
-              <input className="form-input" placeholder="e.g. TA-60" value={taskId} onChange={(event) => setTaskId(event.target.value)} required />
-            </label>
-            <button type="submit" className="btn" disabled={pending || !taskId.trim()}>{ticket.task ? 'Replace link' : 'Link task'}</button>
-          </form>
-        </section>
-      ) : null}
-      <section className="ticket-discussion" aria-label="Comments">
-        <h3>Comments</h3>
-        {ticket.comments.length ? (
-          <ol>
-            {ticket.comments.map((item) => (
-              <li key={item.id}>
-                <div className="ticket-comment-heading">
-                  <strong>{item.author}</strong>
-                  <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>
+          </>
+        ) : <span className={`badge ${status.badge}`}>{status.label}</span>}
+      </TicketHeader>
+      <div className="stream-body">
+        {saveError ? <p className="form-error discussion-error" role="alert">{saveError}</p> : null}
+        <div className="discussion-content">
+          {canTriage && detailsOpen ? (
+            <section className="discussion-details" aria-label="Ticket details">
+              <div className="task-view-details">
+                <div className="task-view-detail-block">
+                  <span className="form-label">Linked task</span>
+                  {ticket.task && taskHref ? (
+                    <div className="ticket-actions">
+                      <Link href={taskHref}>{ticket.task.short_id} · {ticket.task.title}</Link>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => void change('', 'PATCH', { task_id: null })}>Unlink task</button>
+                    </div>
+                  ) : (
+                    <div><button type="button" className="btn btn-sm" disabled={pending} onClick={() => void change('/task', 'POST')}>Create task from ticket</button></div>
+                  )}
+                  <form className="ticket-actions" onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!pending && taskId.trim()) void change('', 'PATCH', { task_id: taskId }, () => setTaskId(''));
+                  }}>
+                    <label className="form-field">
+                      <span className="form-label">Existing task ID</span>
+                      <input className="form-input" value={taskId} onChange={(event) => setTaskId(event.target.value)} required />
+                    </label>
+                    <button type="submit" className="btn" disabled={pending || !taskId.trim()}>{ticket.task ? 'Replace link' : 'Link task'}</button>
+                  </form>
                 </div>
-                <p className="ticket-text">{item.text}</p>
-              </li>
-            ))}
-          </ol>
-        ) : <p className="form-help">No comments yet.</p>}
-        <form className="ticket-form" onSubmit={(event) => {
-          event.preventDefault();
-          void change('/comments', 'POST', { text: comment }, () => setComment(''));
-        }}>
-          <label className="form-field">
-            <span className="form-label">Add a comment</span>
-            <textarea className="form-textarea" rows={3} maxLength={20000} value={comment} onChange={(event) => setComment(event.target.value)} required />
-          </label>
-          <p className="form-help">Comments are visible to everyone with ticket access to this project.</p>
-          <button type="submit" className="btn btn-primary" disabled={pending || !comment.trim()}>Post comment</button>
-        </form>
-      </section>
-      {saveError ? <p className="form-error" role="alert">{saveError}</p> : null}
+              </div>
+            </section>
+          ) : null}
+          <div className="chat-thread" role="log" aria-live="polite" aria-label="Ticket discussion">
+            <div className="chat-scroll">
+              <ChatMessage role="assistant" header={<>{ticket.author} · <time dateTime={ticket.created_at}>{new Date(ticket.created_at).toLocaleString()}</time></>}>
+                <MarkdownMessage text={ticket.description} />
+              </ChatMessage>
+              {ticket.comments.map((item) => (
+                <ChatMessage
+                  key={item.id}
+                  role={item.author === person?.displayName ? 'user' : 'assistant'}
+                  header={<>{item.author} · <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></>}
+                >
+                  <MarkdownMessage text={item.text} />
+                </ChatMessage>
+              ))}
+            </div>
+          </div>
+          <footer className="task-compose-footer">
+            <ChatCommentComposer
+              id="ticket-comment"
+              value={comment}
+              onChange={setComment}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!pending && comment.trim()) void change('/comments', 'POST', { text: comment }, () => setComment(''));
+              }}
+              busy={pending}
+              maxLength={20000}
+            />
+            <p className="form-help ticket-comment-audience">Visible to everyone with ticket access to this project.</p>
+          </footer>
+        </div>
+      </div>
     </>
   );
 }

@@ -30,12 +30,14 @@ export function ChatCommentComposer({
   onChange,
   onSubmit,
   busy = false,
+  maxLength,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void | Promise<void>;
   busy?: boolean;
+  maxLength?: number;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -56,6 +58,7 @@ export function ChatCommentComposer({
         id={id}
         className="chat-compose-input"
         value={value}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !event.ctrlKey) return;

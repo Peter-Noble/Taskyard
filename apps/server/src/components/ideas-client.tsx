@@ -257,9 +257,9 @@ export function IdeasClient({
         />
       )}
     >
-      <div className="ideas-page">
-        <aside className="ideas-list-panel">
-          <header className="panel-head task-rail-head ideas-list-head ta35-filter-head">
+      <div className="discussion-workspace">
+        <aside className="discussion-rail">
+          <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
             <span className="task-rail-head-label">Ideas</span>
             <div className="task-rail-project-wrap">
               <select
@@ -295,14 +295,14 @@ export function IdeasClient({
               New idea
             </button>
           </header>
-          <div className="ideas-list-body">
+          <div className="discussion-rail-body">
             {loading ? <p className="empty-state">Loading ideas…</p> : null}
             {!loading && visibleIdeas.length === 0 ? (
               <p className="empty-state">
                 {testDataOn ? 'Ideas are unavailable in test-data mode.' : `No ideas match the current filters${active ? ` in ${active.name}` : ''}.`}
               </p>
             ) : null}
-            <ul className="ideas-list">
+            <ul className="discussion-list">
               {visibleIdeas.map((idea) => (
                 <li key={idea.id}>
                   <button
@@ -320,7 +320,7 @@ export function IdeasClient({
           </div>
         </aside>
 
-        <section className="stream-panel idea-detail-panel" aria-label="Idea detail">
+        <section className="stream-panel discussion-panel" aria-label="Idea detail">
           <header className="panel-head stream-header" aria-label="Selected idea">
             <div className="stream-header-view">
               <div className="stream-header-main">
@@ -364,13 +364,13 @@ export function IdeasClient({
             </div>
           </header>
           <div className="stream-body">
-            {error ? <p className="form-error idea-error">{error}</p> : null}
+            {error ? <p className="form-error discussion-error">{error}</p> : null}
             {!selected ? (
-              <div className="empty-state idea-empty">Select an idea or capture a new one.</div>
+              <div className="empty-state discussion-empty">Select an idea or capture a new one.</div>
             ) : (
-              <div className="idea-content">
+              <div className="discussion-content">
                 {detailsOpen ? (
-                  <section className="idea-details" aria-label="Idea details">
+                  <section className="discussion-details" aria-label="Idea details">
                     {detailsEditing && selected.can_write ? (
                       <form className="idea-brief-form" onSubmit={(event) => void saveIdea(event)}>
                         <label className="form-field">
