@@ -332,21 +332,73 @@ db.transaction(() => {
   }
 })();
 
+function ticketTableSql(name) {
+  return `
+    CREATE TABLE ${name} (
+      id text PRIMARY KEY NOT NULL,
+      number integer NOT NULL,
+      project_id text NOT NULL REFERENCES projects(id),
+      author_id text NOT NULL REFERENCES people(id),
+      author_name text NOT NULL,
+      title text NOT NULL,
+      description text NOT NULL,
+      type text NOT NULL,
+      priority text,
+      status text NOT NULL DEFAULT 'waiting_for_triage',
+      task_id text REFERENCES tasks(id) ON DELETE SET NULL,
+      created_at integer NOT NULL,
+      updated_at integer NOT NULL
+    );
+  `;
+}
+
+if (!hasTable('tickets')) {
+  db.exec(ticketTableSql('tickets'));
+} else {
+  const ticketCols = db.prepare('PRAGMA table_info(tickets)').all();
+  const status = ticketCols.find((column) => column.name === 'status');
+  const priority = ticketCols.find((column) => column.name === 'priority');
+  const hasNumber = ticketCols.some((column) => column.name === 'number');
+  if (!hasNumber || status?.dflt_value !== "'waiting_for_triage'"
+      || !priority || priority.notnull || priority.dflt_value !== null) {
+    const numberSql = hasNumber ? 'number' : 'row_number() OVER (ORDER BY created_at, id)';
+    const prioritySql = priority ? 'priority' : 'NULL';
+
+    // Ticket comments keep their foreign keys to the same ticket UUIDs.
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(`
+          ${ticketTableSql('tickets_next')}
+          INSERT INTO tickets_next (
+            id, number, project_id, author_id, author_name, title, description,
+            type, priority, status, task_id, created_at, updated_at
+          )
+          SELECT id, ${numberSql}, project_id, author_id, author_name, title, description,
+            type, ${prioritySql},
+            CASE status
+              WHEN 'open' THEN 'waiting_for_triage'
+              WHEN 'planned' THEN 'backlog'
+              ELSE status
+            END,
+            task_id, created_at, updated_at
+          FROM tickets;
+          DROP TABLE tickets;
+          ALTER TABLE tickets_next RENAME TO tickets;
+        `);
+        if (db.prepare('PRAGMA foreign_key_check').all().length) {
+          throw new Error('Ticket migration would leave invalid foreign keys.');
+        }
+      }).immediate();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+    console.log('migrated ticket numbers and statuses');
+  }
+}
+
 db.exec(`
-  CREATE TABLE IF NOT EXISTS tickets (
-    id text PRIMARY KEY NOT NULL,
-    project_id text NOT NULL REFERENCES projects(id),
-    author_id text NOT NULL REFERENCES people(id),
-    author_name text NOT NULL,
-    title text NOT NULL,
-    description text NOT NULL,
-    type text NOT NULL,
-    priority text,
-    status text NOT NULL DEFAULT 'open',
-    task_id text REFERENCES tasks(id) ON DELETE SET NULL,
-    created_at integer NOT NULL,
-    updated_at integer NOT NULL
-  );
+  CREATE UNIQUE INDEX IF NOT EXISTS tickets_number_unique ON tickets(number);
   CREATE INDEX IF NOT EXISTS tickets_project_updated_idx ON tickets(project_id, updated_at);
   CREATE TABLE IF NOT EXISTS ticket_comments (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -358,23 +410,6 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS ticket_comments_ticket_idx ON ticket_comments(ticket_id);
 `);
-
-const ticketPriorityColumn = db.prepare('PRAGMA table_info(tickets)').all()
-  .find((column) => column.name === 'priority');
-if (!ticketPriorityColumn) {
-  db.exec('ALTER TABLE tickets ADD COLUMN priority text');
-  console.log('added tickets.priority');
-} else if (ticketPriorityColumn.notnull || ticketPriorityColumn.dflt_value !== null) {
-  db.transaction(() => {
-    db.exec(`
-      ALTER TABLE tickets RENAME COLUMN priority TO previous_priority;
-      ALTER TABLE tickets ADD COLUMN priority text;
-      UPDATE tickets SET priority = previous_priority;
-      ALTER TABLE tickets DROP COLUMN previous_priority;
-    `);
-  }).immediate();
-  console.log('made tickets.priority optional');
-}
 
 const ideaThreadCols = columns('threads');
 if (!ideaThreadCols.has('idea_id')) {

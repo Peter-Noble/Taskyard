@@ -185,6 +185,7 @@ export const tickets = sqliteTable(
   'tickets',
   {
     id: text('id').primaryKey(),
+    number: integer('number').notNull(),
     projectId: text('project_id').notNull().references(() => projects.id),
     authorId: text('author_id').notNull().references(() => people.id),
     authorName: text('author_name').notNull(),
@@ -192,12 +193,17 @@ export const tickets = sqliteTable(
     description: text('description').notNull(),
     type: text('type', { enum: ['feature', 'bug', 'documentation'] }).notNull(),
     priority: text('priority', { enum: ['low', 'medium', 'high', 'critical'] }),
-    status: text('status', { enum: ['open', 'planned', 'closed'] }).notNull().default('open'),
+    status: text('status', {
+      enum: ['waiting_for_triage', 'waiting_for_info', 'in_progress', 'backlog', 'closed'],
+    }).notNull().default('waiting_for_triage'),
     taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
   },
-  (table) => [index('tickets_project_updated_idx').on(table.projectId, table.updatedAt)],
+  (table) => [
+    uniqueIndex('tickets_number_unique').on(table.number),
+    index('tickets_project_updated_idx').on(table.projectId, table.updatedAt),
+  ],
 );
 
 export const ticketComments = sqliteTable(

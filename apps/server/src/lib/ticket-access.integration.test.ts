@@ -125,7 +125,9 @@ describe('ticket and project access', () => {
       project_id: reports, title: 'Docs report', description: 'A report.', type: 'documentation',
     }));
     expect(docsReport.status).toBe(201);
-    expect((await docsReport.json()).ticket).toMatchObject({ type: 'documentation', priority: null, status: 'open' });
+    expect((await docsReport.json()).ticket).toMatchObject({
+      short_id: 'TKT-1', type: 'documentation', priority: null, status: 'waiting_for_triage',
+    });
     const reportId = await report(guest, reports, 'Bug posted by Guest');
     const privateId = await report(owner, privateProject, 'Private ticket');
     expect((await ticket.GET(request('/api/tickets/id', mixed), params(privateId))).status).toBe(404);
@@ -152,7 +154,7 @@ describe('ticket and project access', () => {
     }));
     expect(submittedWithoutPriority.status).toBe(201);
     expect((await submittedWithoutPriority.json()).ticket.priority).toBeNull();
-    for (const fields of [{ type: 'thought' }, { priority: 'urgent' }]) {
+    for (const fields of [{ type: 'thought' }, { priority: 'urgent' }, { status: 'planned' }]) {
       expect((await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', fields), params(workReport.id))).status).toBe(400);
     }
     const memberTriage = await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', {
@@ -173,21 +175,26 @@ describe('ticket and project access', () => {
     const created = await ticketTask.POST(request('/api/tickets/id/task', owner, 'POST'), params(reportId));
     expect(created.status).toBe(201);
     const createdTicket = (await created.json()).ticket;
-    expect(createdTicket).toMatchObject({ status: 'open', task: { title: 'Bug posted by Guest' } });
+    expect(createdTicket).toMatchObject({ short_id: 'TKT-2', status: 'waiting_for_triage', task: { title: 'Bug posted by Guest' } });
     expect((await ticketTask.POST(request('/api/tickets/id/task', owner, 'POST'), params(reportId))).status).toBe(409);
 
     const anotherReport = await report(mixed, reports, 'Another report');
     const link = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', {
-      task_id: createdTicket.task.short_id, status: 'planned',
+      task_id: createdTicket.task.short_id, status: 'backlog',
     }), params(anotherReport));
-    expect((await link.json()).ticket).toMatchObject({ status: 'planned', task: createdTicket.task });
+    expect((await link.json()).ticket).toMatchObject({ status: 'backlog', task: createdTicket.task });
+    for (const status of ['waiting_for_info', 'in_progress']) {
+      const updated = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', { status }), params(anotherReport));
+      expect(updated.status).toBe(200);
+      expect((await updated.json()).ticket).toMatchObject({ status, task: createdTicket.task });
+    }
     expect(getTaskById(context.db, createdTicket.task.id)).toMatchObject({
       status: 'ready', task_type: 'documentation', priority: 'high',
     });
     const guestView = (await (await ticket.GET(request('/api/tickets/id', guest), params(reportId))).json()).ticket;
     expect(guestView.comments.map((comment: { author: string }) => comment.author)).toEqual(['mixed', 'owner']);
     expect(guestView).not.toHaveProperty('task');
-    expect(guestView).toMatchObject({ status: 'open', type: 'documentation', priority: 'high' });
+    expect(guestView).toMatchObject({ status: 'waiting_for_triage', type: 'documentation', priority: 'high' });
 
     const internalProjects = (await (await projects.GET(request('/api/projects', mixed))).json()).projects;
     expect(internalProjects.map((entry: { id: string }) => entry.id)).toEqual([work]);

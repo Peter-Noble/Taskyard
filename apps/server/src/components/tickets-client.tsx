@@ -9,13 +9,15 @@ import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { useSessionPerson } from '@/components/providers';
 import { TaskLabelCreateFields, TaskLabelPills, type TaskLabelValues } from '@/components/task-label-fields';
+import { TaskRailCardContent } from '@/components/task-rail-card';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
-import { taskTypeMeta } from '@/lib/task-labels';
 import { ticketsHref } from '@/lib/ticket-url';
 
 const statuses: Record<TicketStatus, { label: string; badge: string }> = {
-  open: { label: 'Open', badge: 'badge-task-ready' },
-  planned: { label: 'Planned', badge: 'badge-task-progress' },
+  waiting_for_triage: { label: 'Waiting for triage', badge: 'badge-task-review' },
+  waiting_for_info: { label: 'Waiting for info', badge: 'badge-task-waiting' },
+  in_progress: { label: 'In progress', badge: 'badge-task-progress' },
+  backlog: { label: 'Backlog', badge: 'badge-task-backlog' },
   closed: { label: 'Closed', badge: 'badge-task-done' },
 };
 
@@ -74,7 +76,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
 
   return (
     <div className="discussion-workspace tickets-workspace">
-      <aside className="discussion-rail" aria-label="Project tickets">
+      <aside className="discussion-rail ticket-rail" aria-label="Project tickets">
         <header className="panel-head task-rail-head discussion-rail-head">
           <span className="task-rail-head-label">Tickets</span>
           {projects.length ? (
@@ -94,18 +96,18 @@ function TicketWorkspace({ projects, project, ticketId }: {
             New ticket
           </button>
         </header>
-        <div className="discussion-rail-body">
+        <div className="task-list-scroll">
           {error ? <p className="empty-state" role="alert">Could not load tickets.</p> : loading ? (
             <p className="empty-state">Loading tickets…</p>
           ) : null}
           {!error && project && data?.tickets.length ? (
-            <ul className="discussion-list">
+            <ul className="ticket-card-list">
               {data.tickets.map((ticket) => (
                 <li key={ticket.id}>
                   <Link
                     href={ticketsHref(project.id, ticket.id)}
                     prefetch={false}
-                    className={ticketId === ticket.id ? 'is-selected' : undefined}
+                    className={ticket.status === 'closed' ? 'task-item task-item-completed' : 'task-item'}
                     aria-current={ticketId === ticket.id ? 'page' : undefined}
                     onNavigate={(event) => {
                       event.preventDefault();
@@ -113,11 +115,14 @@ function TicketWorkspace({ projects, project, ticketId }: {
                       selectTicket(project.id, ticket.id);
                     }}
                   >
-                    <strong>{ticket.title}</strong>
-                    <span className="ticket-row-meta">
-                      {taskTypeMeta(ticket.type).label}
-                      <span className={`badge ${statuses[ticket.status].badge}`}>{statuses[ticket.status].label}</span>
-                    </span>
+                    <TaskRailCardContent
+                      shortId={ticket.short_id}
+                      title={ticket.title}
+                      type={ticket.type}
+                      priority={ticket.priority}
+                      status={statuses[ticket.status].label}
+                      statusBadge={statuses[ticket.status].badge}
+                    />
                   </Link>
                 </li>
               ))}

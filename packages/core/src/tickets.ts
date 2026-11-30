@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { projectAccess, projects, tasks, ticketComments, tickets, type TaskyardDb } from '@taskyard/db';
 import { TASK_PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, max } from 'drizzle-orm';
 import type { PersonRecord } from './people.js';
 import { getProjectRole, isProjectStaff } from './project-access.js';
 import { createTask, getTaskById } from './tasks.js';
@@ -52,6 +52,7 @@ function presentTicket(db: TaskyardDb, row: typeof tickets.$inferSelect, canTria
     : undefined;
   return {
     id: row.id,
+    short_id: `TKT-${row.number}`,
     project_id: row.projectId,
     title: row.title,
     description: row.description,
@@ -104,8 +105,10 @@ export function createTicket(
       throw new TicketError('Project staff can set ticket priority.', 403);
     }
     const now = new Date();
+    const latest = tx.select({ number: max(tickets.number) }).from(tickets).get();
     const row = tx.insert(tickets).values({
       id: randomUUID(),
+      number: (latest?.number ?? 0) + 1,
       projectId,
       authorId: person.id,
       authorName: person.displayName,
@@ -117,7 +120,7 @@ export function createTicket(
       updatedAt: now,
     }).returning().get();
     return { ...presentTicket(tx, row, canTriage), comments: [] };
-  });
+  }, { behavior: 'immediate' });
 }
 
 export function commentOnTicket(db: TaskyardDb, person: PersonRecord, id: string, text: unknown) {

@@ -13,11 +13,12 @@ import {
   taskPassesRailFilter,
   type TaskRailFilterState,
 } from '@/components/task-rail-filter';
-import { categoriesFromTasks, taskPriorityLabel, taskPriorityTone, taskTypeMeta } from '@/lib/task-labels';
+import { categoriesFromTasks } from '@/lib/task-labels';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { fetchTasksForProject, type ApiTask } from '@/lib/tasks-api';
 import { TaskGroupedList, taskGroupKey } from '@/components/task-grouped-list';
+import { TaskRailCardContent } from '@/components/task-rail-card';
 
 const NO_CATEGORY_SUGGESTIONS: string[] = [];
 
@@ -186,7 +187,6 @@ export function LiveTaskRail({
   }
 
   function renderTask(task: Task, ancestors: string[] = []) {
-    const type = taskTypeMeta(task.task_type);
     const nested = ancestors.length > 0;
     const path = [...ancestors, task.id];
     const children = (childrenByTask.get(task.id) ?? []).filter((child) => !path.includes(child.id));
@@ -218,31 +218,16 @@ export function LiveTaskRail({
           aria-expanded={branch ? expanded : undefined}
           onClick={() => onSelectTask(task.id)}
         >
-          <div className="task-item-row">
-            <div
-              className="task-item-id-col"
-              title={`${type.label} · ${taskPriorityLabel(task.priority)}`}
-            >
-              <span className="entity-num">{task.short_id}</span>
-              <span className="task-item-swatches">
-                <span className={`ta35-type-swatch ${type.swatch}`} aria-hidden="true" />
-                <span
-                  className={`ta35-priority-swatch ${taskPriorityTone(task.priority)}`}
-                  aria-hidden="true"
-                />
-              </span>
-            </div>
-            <div className="task-item-main">
-              <h3 className="task-item-title">{task.title}</h3>
-              <div className="task-item-badges">
-                <span className={`badge ${badgeClass(task.status)}`}>
-                  <span className="badge-dot" />
-                  {statusLabel(task.status)}
-                </span>
-                {task.blocked ? <span className="badge badge-task-waiting">Blocked</span> : null}
-              </div>
-            </div>
-          </div>
+          <TaskRailCardContent
+            shortId={task.short_id}
+            title={task.title}
+            type={task.task_type}
+            priority={task.priority}
+            status={statusLabel(task.status)}
+            statusBadge={badgeClass(task.status)}
+          >
+            {task.blocked ? <span className="badge badge-task-waiting">Blocked</span> : null}
+          </TaskRailCardContent>
           {branch ? (
             <span
               className={`task-blocks-indicator${waiting > 0 ? ' task-blocks-indicator-waiting' : ''}`}
