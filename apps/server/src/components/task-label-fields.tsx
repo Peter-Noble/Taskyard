@@ -10,9 +10,9 @@ import {
   taskTypeMeta,
 } from '@/lib/task-labels';
 
-export type TaskLabelValues = {
+export type TaskLabelValues<Priority extends TaskPriority | null = TaskPriority> = {
   taskType: TaskType;
-  priority: TaskPriority;
+  priority: Priority;
   category: string;
 };
 
@@ -144,14 +144,22 @@ function CategoryInput({
 }
 
 /** Create-form row — D-008 layout C. */
-export function TaskLabelCreateFields({
+export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   value,
   onChange,
   categorySuggestions = [],
+  allowedTypes,
+  showPriority = true,
+  showCategory = true,
+  allowUnsetPriority = false,
 }: {
-  value: TaskLabelValues;
-  onChange: (next: TaskLabelValues) => void;
+  value: TaskLabelValues<Priority>;
+  onChange: (next: TaskLabelValues<Priority>) => void;
   categorySuggestions?: string[];
+  allowedTypes?: readonly TaskType[];
+  showPriority?: boolean;
+  showCategory?: boolean;
+  allowUnsetPriority?: boolean;
 }) {
   const categoryId = useId();
   return (
@@ -166,7 +174,7 @@ export function TaskLabelCreateFields({
             value={value.taskType}
             onChange={(event) => onChange({ ...value, taskType: event.target.value as TaskType })}
           >
-            {TASK_TYPES.map((t) => (
+            {TASK_TYPES.filter((t) => !allowedTypes || allowedTypes.includes(t.id)).map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
               </option>
@@ -174,39 +182,44 @@ export function TaskLabelCreateFields({
           </select>
         </span>
       </label>
-      <label className="ta35-labels-field">
-        <span className="form-label">Priority</span>
-        <span className="ta35-labels-select-wrap">
-          <PrioritySwatch priority={value.priority} />
-          <select
-            className="form-select form-select-compact ta35-labels-control"
-            aria-label="Priority"
-            value={value.priority}
-            onChange={(event) => onChange({ ...value, priority: event.target.value as TaskPriority })}
-          >
-            {TASK_PRIORITIES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
-      <label className="ta35-labels-field ta35-labels-field-grow">
-        <span className="form-label">Category</span>
-        <CategoryInput
-          id={categoryId}
-          value={value.category}
-          onChange={(category) => onChange({ ...value, category })}
-          suggestions={categorySuggestions}
-        />
-      </label>
+      {showPriority ? (
+        <label className="ta35-labels-field">
+          <span className="form-label">Priority</span>
+          <span className="ta35-labels-select-wrap">
+            {value.priority === null ? null : <PrioritySwatch priority={value.priority} />}
+            <select
+              className="form-select form-select-compact ta35-labels-control"
+              aria-label="Priority"
+              value={value.priority ?? ''}
+              onChange={(event) => onChange({ ...value, priority: (event.target.value || null) as Priority })}
+            >
+              {allowUnsetPriority ? <option value="">No priority</option> : null}
+              {TASK_PRIORITIES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+      ) : null}
+      {showCategory ? (
+        <label className="ta35-labels-field ta35-labels-field-grow">
+          <span className="form-label">Category</span>
+          <CategoryInput
+            id={categoryId}
+            value={value.category}
+            onChange={(category) => onChange({ ...value, category })}
+            suggestions={categorySuggestions}
+          />
+        </label>
+      ) : null}
     </div>
   );
 }
 
 /** Header pills with edit popups — D-008. */
-export function TaskLabelPills({
+export function TaskLabelPills<Priority extends TaskPriority | null>({
   value,
   onChange,
   categorySuggestions = [],
@@ -214,14 +227,16 @@ export function TaskLabelPills({
   allowedTypes,
   showCategory = true,
   label = 'Task labels',
+  allowUnsetPriority = false,
 }: {
-  value: TaskLabelValues;
-  onChange?: (next: TaskLabelValues) => void | Promise<void>;
+  value: TaskLabelValues<Priority>;
+  onChange?: (next: TaskLabelValues<Priority>) => void | Promise<void>;
   categorySuggestions?: string[];
   disabled?: boolean;
   allowedTypes?: readonly TaskType[];
   showCategory?: boolean;
   label?: string;
+  allowUnsetPriority?: boolean;
 }) {
   const [open, setOpen] = useState<PillEditor>(null);
   const [categoryDraft, setCategoryDraft] = useState(value.category);
@@ -232,6 +247,7 @@ export function TaskLabelPills({
   const rootRef = useRef<HTMLDivElement>(null);
   const categoryId = useId();
   const type = taskTypeMeta(value.taskType);
+  const priorityTone = value.priority === null ? 'ta35-label-pill-muted' : taskPriorityTone(value.priority);
   categoryDraftRef.current = categoryDraft;
   valueRef.current = value;
   onChangeRef.current = onChange;
@@ -326,21 +342,35 @@ export function TaskLabelPills({
       <span className="ta35-label-pill-wrap">
         <Pill
           {...pillProps('priority')}
-          className={`ta35-label-pill ta35-label-pill-priority ${taskPriorityTone(value.priority)}${open === 'priority' ? ' is-open' : ''}`}
+          className={`ta35-label-pill ta35-label-pill-priority ${priorityTone}${open === 'priority' ? ' is-open' : ''}`}
         >
-          <PrioritySwatch priority={value.priority} />
-          {taskPriorityLabel(value.priority)}
+          {value.priority === null ? 'No priority' : <>
+            <PrioritySwatch priority={value.priority} />
+            {taskPriorityLabel(value.priority)}
+          </>}
         </Pill>
         {onChange && open === 'priority' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
             <div className="ta35-label-popup-options">
+              {allowUnsetPriority ? (
+                <button
+                  type="button"
+                  className={`ta35-label-popup-option${value.priority === null ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    void onChange({ ...value, priority: null as Priority });
+                    setOpen(null);
+                  }}
+                >
+                  No priority
+                </button>
+              ) : null}
               {TASK_PRIORITIES.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   className={`ta35-label-popup-option${value.priority === p.id ? ' is-selected' : ''}`}
                   onClick={() => {
-                    void onChange({ ...value, priority: p.id });
+                    void onChange({ ...value, priority: p.id as Priority });
                     setOpen(null);
                   }}
                 >

@@ -26,6 +26,7 @@ function ticketType(value: unknown) {
 }
 
 function ticketPriority(value: unknown) {
+  if (value === null) return null;
   const priority = TASK_PRIORITIES.find((candidate) => candidate === value);
   if (!priority) throw new TicketError('Choose a ticket priority.');
   return priority;
@@ -99,7 +100,7 @@ export function createTicket(
   return db.transaction((tx) => {
     const role = requireTicketProject(tx, person.id, projectId);
     const canTriage = isProjectStaff(role);
-    if (input.priority !== undefined && !canTriage) {
+    if (input.priority != null && !canTriage) {
       throw new TicketError('Project staff can set ticket priority.', 403);
     }
     const now = new Date();
@@ -111,7 +112,7 @@ export function createTicket(
       title: ticketText(input.title, 'Title', 200),
       description: ticketText(input.description, 'Description', 20000),
       type: ticketType(input.type),
-      priority: input.priority === undefined ? undefined : ticketPriority(input.priority),
+      priority: ticketPriority(input.priority ?? null),
       createdAt: now,
       updatedAt: now,
     }).returning().get();
@@ -177,7 +178,7 @@ export function createTaskFromTicket(db: TaskyardDb, person: PersonRecord, id: s
       title: row.title,
       description: row.description,
       task_type: row.type,
-      priority: row.priority,
+      priority: row.priority ?? undefined,
     }, person.displayName);
     tx.update(tickets).set({ taskId: task.id, updatedAt: new Date() }).where(eq(tickets.id, id)).run();
     return getTicket(tx, person.id, id);

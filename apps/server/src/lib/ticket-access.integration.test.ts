@@ -125,12 +125,12 @@ describe('ticket and project access', () => {
       project_id: reports, title: 'Docs report', description: 'A report.', type: 'documentation',
     }));
     expect(docsReport.status).toBe(201);
-    expect((await docsReport.json()).ticket).toMatchObject({ type: 'documentation', priority: 'medium', status: 'open' });
+    expect((await docsReport.json()).ticket).toMatchObject({ type: 'documentation', priority: null, status: 'open' });
     const reportId = await report(guest, reports, 'Bug posted by Guest');
     const privateId = await report(owner, privateProject, 'Private ticket');
     expect((await ticket.GET(request('/api/tickets/id', mixed), params(privateId))).status).toBe(404);
     expect((await tickets.GET(request(`/api/tickets?project_id=${privateProject}`, mixed))).status).toBe(404);
-    for (const fields of [{ status: 'closed' }, { type: 'feature' }, { priority: 'high' }]) {
+    for (const fields of [{ status: 'closed' }, { type: 'feature' }, { priority: 'high' }, { priority: null }]) {
       expect((await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', fields), params(reportId))).status).toBe(403);
     }
     expect((await ticketTask.POST(request('/api/tickets/id/task', mixed, 'POST'), params(reportId))).status).toBe(403);
@@ -147,6 +147,11 @@ describe('ticket and project access', () => {
     expect(submitted.status).toBe(201);
     const workReport = (await submitted.json()).ticket;
     expect(workReport).toMatchObject({ type: 'feature', priority: 'high' });
+    const submittedWithoutPriority = await tickets.POST(request('/api/tickets', mixed, 'POST', {
+      project_id: work, title: 'Unprioritized report', description: 'A report.', type: 'feature', priority: null,
+    }));
+    expect(submittedWithoutPriority.status).toBe(201);
+    expect((await submittedWithoutPriority.json()).ticket.priority).toBeNull();
     for (const fields of [{ type: 'thought' }, { priority: 'urgent' }]) {
       expect((await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', fields), params(workReport.id))).status).toBe(400);
     }
@@ -156,6 +161,9 @@ describe('ticket and project access', () => {
     expect((await memberTriage.json()).ticket).toMatchObject({
       status: 'closed', type: 'documentation', priority: 'low', task: { id: workTask.id },
     });
+    const cleared = await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', { priority: null }), params(workReport.id));
+    expect(cleared.status).toBe(200);
+    expect((await cleared.json()).ticket.priority).toBeNull();
     const crossLink = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', { task_id: workTask.short_id }), params(reportId));
     expect(crossLink.status).toBe(404);
     const triaged = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', {

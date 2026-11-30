@@ -4865,6 +4865,10 @@ span.ta35-label-pill {
   height: auto;
 }
 
+.ticket-editor-pane {
+  overflow-y: auto;
+}
+
 .ticket-row-meta,
 .ticket-actions,
 .project-access-form {

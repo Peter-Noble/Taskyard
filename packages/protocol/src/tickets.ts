@@ -24,7 +24,7 @@ export type Ticket = {
   title: string;
   description: string;
   type: TicketType;
-  priority: TaskPriority;
+  priority: TaskPriority | null;
   status: TicketStatus;
   author: string;
   created_at: string;

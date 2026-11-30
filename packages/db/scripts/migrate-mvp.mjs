@@ -341,7 +341,7 @@ db.exec(`
     title text NOT NULL,
     description text NOT NULL,
     type text NOT NULL,
-    priority text NOT NULL DEFAULT 'medium',
+    priority text,
     status text NOT NULL DEFAULT 'open',
     task_id text REFERENCES tasks(id) ON DELETE SET NULL,
     created_at integer NOT NULL,
@@ -359,9 +359,21 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS ticket_comments_ticket_idx ON ticket_comments(ticket_id);
 `);
 
-if (!columns('tickets').has('priority')) {
-  db.exec(`ALTER TABLE tickets ADD COLUMN priority text NOT NULL DEFAULT 'medium'`);
+const ticketPriorityColumn = db.prepare('PRAGMA table_info(tickets)').all()
+  .find((column) => column.name === 'priority');
+if (!ticketPriorityColumn) {
+  db.exec('ALTER TABLE tickets ADD COLUMN priority text');
   console.log('added tickets.priority');
+} else if (ticketPriorityColumn.notnull || ticketPriorityColumn.dflt_value !== null) {
+  db.transaction(() => {
+    db.exec(`
+      ALTER TABLE tickets RENAME COLUMN priority TO previous_priority;
+      ALTER TABLE tickets ADD COLUMN priority text;
+      UPDATE tickets SET priority = previous_priority;
+      ALTER TABLE tickets DROP COLUMN previous_priority;
+    `);
+  }).immediate();
+  console.log('made tickets.priority optional');
 }
 
 const ideaThreadCols = columns('threads');
