@@ -1,5 +1,5 @@
 import type { AddTaskDecisionRequest } from '@taskyard/protocol';
-import { addTaskDecision, getDb, removeTaskDecision } from '@taskyard/core';
+import { addTaskDecision, getDb, getTaskProjectId, removeTaskDecision } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession, sessionActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
@@ -23,6 +23,8 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const decision = addTaskDecision(db, id, { ...body, actor: sessionActor(gate) });
     if (!decision) return jsonError('Task not found', 404);
@@ -42,6 +44,8 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!decisionId?.trim()) return jsonError('decision_id is required');
 
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const actor = sessionActor(gate);
     const task = removeTaskDecision(db, id, decisionId, actor);

@@ -14,6 +14,7 @@ import { registerAuthCommands } from './register-auth-commands.js';
 import { registerIdeaCommands } from './register-idea-commands.js';
 import { registerSearchCommands } from './register-search-commands.js';
 import { registerTaskCommands } from './register-task-commands.js';
+import { registerTicketCommands } from './register-ticket-commands.js';
 import { writeError } from './task-cli.js';
 import { cmdUpdate, findCliUpdate } from './update-check.js';
 
@@ -22,7 +23,7 @@ loadEnvLite();
 const program = new Command();
 program
   .name('taskyard')
-  .description('Taskyard agent/dev CLI (tasks, ideas, setup, sync)')
+  .description('Taskyard agent/dev CLI (tasks, tickets, ideas, setup, sync)')
   .version('0.0.1');
 
 async function chooseUpdate(server: string): Promise<'update' | 'continue' | 'cancel'> {
@@ -85,6 +86,7 @@ registerTaskCommands(program);
 registerAuthCommands(program);
 registerIdeaCommands(program);
 registerSearchCommands(program);
+registerTicketCommands(program);
 
 program
   .command('update')

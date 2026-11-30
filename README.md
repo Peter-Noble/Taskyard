@@ -64,6 +64,24 @@ node apps/cli/dist/main.js task decision add --task <short_id> --choice "..." --
 
 Each project checkout has `.taskyard/project.json`, `.taskyard/decisions.md`, and a Taskyard section in `AGENTS.md`. Commit all three. `taskyard setup --project <id>` creates the project file, refreshes the decision file, and installs or updates that `AGENTS.md` section from the CLI contract. Any later `taskyard` command run in that checkout rewrites the section when the contract hash inside it is missing or no longer matches, and prints the new instructions before its normal output. `taskyard sync` copies decisions from the server into `.taskyard/decisions.md` without duplicating ids already there. Everyone working on the repo uses the same Taskyard server; git carries the files between checkouts. Workers still put `taskyard` on `PATH` and set the thread id for agents they spawn. Thread prompts still include the contract for sessions Taskyard starts.
 
+### Ticket CLI
+
+Sign in with `taskyard login` and approve the terminal in your browser. The CLI uses your project roles to determine which tickets you can read.
+
+```bash
+taskyard ticket list
+taskyard ticket list --all-projects
+taskyard ticket list --project <project_id>
+taskyard ticket get TKT-12
+taskyard ticket comment TKT-12 "I can reproduce this."
+taskyard ticket update TKT-12 --type bug --status waiting_for_info --priority high
+taskyard ticket update TKT-12 --clear-priority
+```
+
+`ticket list` uses the current project when available and lists across accessible projects outside a project checkout. `ticket get` includes the discussion and accepts a ticket number from any accessible project on the server.
+
+Guests can comment in invited projects. Owners and Members can also update ticket type, status, and priority.
+
 ## Monorepo layout
 
 | Path | Description |

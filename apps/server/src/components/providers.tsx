@@ -3,12 +3,7 @@
 import { createContext, useContext } from 'react';
 import { TestDataProvider } from '@/lib/hooks/use-test-data';
 import { CollectionProvider } from '@/components/collection-provider';
-
-export type SessionPerson = {
-  id: string;
-  username: string;
-  displayName: string;
-};
+import type { SessionPerson } from '@/lib/web-session';
 
 const SessionContext = createContext<SessionPerson | null>(null);
 
@@ -27,7 +22,7 @@ export function Providers({
 }) {
   return (
     <SessionContext.Provider value={person}>
-      <CollectionProvider initialId={collectionId} enabled={person != null}>
+      <CollectionProvider initialId={collectionId} enabled={person?.internalAccess === true}>
         <TestDataProvider>{children}</TestDataProvider>
       </CollectionProvider>
     </SessionContext.Provider>

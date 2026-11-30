@@ -1,5 +1,5 @@
 import type { AddTaskCommentRequest } from '@taskyard/protocol';
-import { addTaskComment, getDb, TaskError } from '@taskyard/core';
+import { addTaskComment, getDb, getTaskProjectId, TaskError } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession, sessionActor } from '@/lib/people-api';
 
@@ -22,6 +22,8 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const activity = addTaskComment(db, id, { ...body, actor: sessionActor(gate) });
     if (!activity) return jsonError('Task not found', 404);

@@ -30,12 +30,12 @@ export function taskPriorityMeta(id: TaskPriority) {
   return TASK_PRIORITIES.find((p) => p.id === id) ?? TASK_PRIORITIES[1]!;
 }
 
-export function taskPriorityLabel(id: TaskPriority) {
-  return taskPriorityMeta(id).label;
+export function taskPriorityLabel(id: TaskPriority | null) {
+  return id === null ? 'No priority' : taskPriorityMeta(id).label;
 }
 
-export function taskPriorityTone(id: TaskPriority) {
-  return taskPriorityMeta(id).tone;
+export function taskPriorityTone(id: TaskPriority | null) {
+  return id === null ? 'priority-unset' : taskPriorityMeta(id).tone;
 }
 
 /**

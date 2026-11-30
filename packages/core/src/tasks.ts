@@ -137,6 +137,10 @@ function getTaskRow(db: TaskyardDb, idOrShort: string) {
   return db.select().from(tasks).where(eq(tasks.shortId, key.toUpperCase())).get();
 }
 
+export function getTaskProjectId(db: TaskyardDb, id: string) {
+  return getTaskRow(db, id)?.projectId;
+}
+
 function recordChange(
   db: TaskyardDb,
   taskId: string,
@@ -287,11 +291,14 @@ function allocateDecisionId(db: TaskyardDb, projectId: string): string {
 
 export function listTasks(
   db: TaskyardDb,
-  filters?: { projectId?: string; status?: TaskStatus; parentId?: string | null },
+  filters?: { projectId?: string; projectIds?: string[]; status?: TaskStatus; parentId?: string | null },
 ) {
   const conditions = [];
   if (filters?.projectId) {
     conditions.push(eq(tasks.projectId, filters.projectId));
+  }
+  if (filters?.projectIds) {
+    conditions.push(inArray(tasks.projectId, filters.projectIds));
   }
   if (filters?.status) {
     conditions.push(eq(tasks.status, filters.status));

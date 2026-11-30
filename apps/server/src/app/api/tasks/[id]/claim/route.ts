@@ -1,5 +1,5 @@
 import type { ClaimTaskRequest } from '@taskyard/protocol';
-import { claimTask, getDb } from '@taskyard/core';
+import { claimTask, getDb, getTaskProjectId } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession, sessionActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
@@ -21,6 +21,8 @@ export async function POST(req: Request, { params }: Params) {
   if (!body.assignee?.trim()) return jsonError('assignee is required');
 
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const task = claimTask(db, id, body.assignee, sessionActor(gate));
     if (!task) return jsonError('Task not found', 404);

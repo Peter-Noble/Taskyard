@@ -19,23 +19,27 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
   const person = useSessionPerson();
   const { collections, activeId, select } = useCollections();
   const { useTestData: testDataOn } = useTestDataContext();
-  const avatarSrc = testDataOn ? '/user-avatar-test.png' : '/user-avatar.svg';
+  const internalAccess = person?.internalAccess === true;
+  const showWorkspaceControls = internalAccess && pathname !== '/tickets';
+  const avatarSrc = showWorkspaceControls && testDataOn ? '/user-avatar-test.png' : '/user-avatar.svg';
 
-  const nav = [
+  const tickets = { href: '/tickets', label: 'Tickets' };
+  const nav = internalAccess ? [
     { href: '/overview', label: 'Overview' },
     { href: '/dashboard', label: 'Dashboard' },
-    { href: '/machines', label: 'Machines' },
+    tickets,
+    ...(person?.canCreateProject ? [{ href: '/machines', label: 'Machines' }] : []),
     { href: '/projects', label: 'Projects' },
     { href: '/ideas', label: 'Ideas' },
-    { href: '/people', label: 'People' },
+    ...(person?.canCreateProject ? [{ href: '/people', label: 'People' }] : []),
     { href: '/auto', label: 'Auto' },
     { href: '/install', label: 'Install' },
-  ];
+  ] : [tickets];
 
   return (
     <div className="app-shell">
       <header className="top-header">
-        <Link href="/overview" className="header-brand">
+        <Link href={internalAccess ? '/overview' : '/tickets'} className="header-brand">
           <span className="brand-mark">
             <Image src="/brand-logo.png" alt="" width={28} height={28} />
           </span>
@@ -56,8 +60,8 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
         {pageTitle ? <p className="page-title">{pageTitle}</p> : null}
         <div className="header-actions">
           {actions}
-          <TestDataToggle />
-          {person ? (
+          {showWorkspaceControls ? <TestDataToggle /> : null}
+          {showWorkspaceControls ? (
             <select
               className="form-select collection-switcher"
               aria-label="Collection"

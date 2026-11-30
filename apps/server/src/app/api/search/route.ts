@@ -35,6 +35,7 @@ export async function GET(req: Request) {
   if (type === 'idea' && (projectId || allProjects)) {
     return jsonError('Project scope is only valid for task search');
   }
+  if (projectId && !gate.projectIds.includes(projectId)) return jsonError('Project not found', 404);
 
   try {
     return jsonOk(
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
         query,
         type,
         projectId,
+        projectIds: gate.projectIds,
         allProjects,
         collectionId,
         personId: gate.person.id,

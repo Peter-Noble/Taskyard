@@ -1,4 +1,4 @@
-import { collectionProjects, people, projectGuests, tasks, threads } from '@taskyard/db';
+import { collectionProjects, people, projectAccess, tasks, threads } from '@taskyard/db';
 import { createTestDb, type TestDbContext } from '@taskyard/test-utils';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ describe('project ideas', () => {
   beforeEach(() => {
     context = createTestDb();
     seedPerson(context.db, 'person-owner', 'owner');
-    seedPerson(context.db, 'person-guest', 'guest');
+    seedPerson(context.db, 'person-member', 'member');
     seedPerson(context.db, 'person-other', 'other');
   });
 
@@ -64,7 +64,9 @@ describe('project ideas', () => {
     expect(getIdeaDetail(context.db, idea.id, 'person-other')).toBeNull();
   });
 
-  it('promotes atomically, preserves history, and gives guests a redacted read view', () => {
+  it('promotes atomically, preserves history, and gives members a redacted read view', () => {
+    const existingProject = createProject(context.db, { name: 'Existing project' });
+    context.db.insert(projectAccess).values({ projectId: existingProject.id, personId: 'person-owner', role: 'owner' }).run();
     const collection = createCollection(context.db, 'person-owner', 'Work');
     const idea = createIdea(
       context.db,
@@ -77,7 +79,7 @@ describe('project ideas', () => {
       .values({ id: 'idea-thread', ideaId: idea.id, agentType: 'stub', branch: '', prompt: 'Discuss' })
       .run();
     expect(canReadThread(context.db, 'idea-thread', 'person-owner')).toBe(true);
-    expect(canReadThread(context.db, 'idea-thread', 'person-guest')).toBe(false);
+    expect(canReadThread(context.db, 'idea-thread', 'person-member')).toBe(false);
 
     const promoted = promoteIdea(
       context.db,
@@ -105,13 +107,16 @@ describe('project ideas', () => {
         .all(),
     ).toHaveLength(1);
 
-    context.db.insert(projectGuests)
-      .values({ projectId: promoted.project.id, personId: 'person-guest' })
+    context.db.insert(projectAccess)
+      .values({ projectId: promoted.project.id, personId: 'person-member', role: 'member' })
       .run();
-    const guestView = getIdeaDetail(context.db, idea.id, 'person-guest');
-    expect(guestView?.description).toBe('Capture projects early.');
-    expect(guestView?.collections).toEqual([]);
-    expect(guestView?.can_write).toBe(false);
+    const memberView = getIdeaDetail(context.db, idea.id, 'person-member');
+    expect(memberView?.description).toBe('Capture projects early.');
+    expect(memberView?.collections).toEqual([]);
+    expect(memberView?.can_write).toBe(false);
+    expect(getIdeaDetail(context.db, idea.id, 'person-other')).toBeNull();
+    context.db.insert(projectAccess)
+      .values({ projectId: promoted.project.id, personId: 'person-other', role: 'guest' }).run();
     expect(getIdeaDetail(context.db, idea.id, 'person-other')).toBeNull();
     expect(() => updateIdea(context.db, idea.id, 'person-owner', { title: 'Changed' })).toThrow(
       'A promoted idea is read-only.',
@@ -120,7 +125,8 @@ describe('project ideas', () => {
   });
 
   it('leaves the idea unchanged when project creation fails', () => {
-    createProject(context.db, { name: 'Taken' });
+    const project = createProject(context.db, { name: 'Taken' });
+    context.db.insert(projectAccess).values({ projectId: project.id, personId: 'person-owner', role: 'owner' }).run();
     const idea = createIdea(context.db, 'person-owner', { title: 'Taken', description: 'Keep me.' });
 
     expect(() => promoteIdea(context.db, idea.id, 'person-owner', {})).toThrow(

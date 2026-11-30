@@ -4,6 +4,8 @@ export * from './db.js';
 export * from './paths.js';
 export * from './format.js';
 export * from './projects.js';
+export * from './project-access.js';
+export * from './tickets.js';
 export * from './port-registry.js';
 export * from './machine-picker.js';
 export * from './vault.js';

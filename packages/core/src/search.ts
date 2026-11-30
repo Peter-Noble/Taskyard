@@ -22,6 +22,7 @@ export type SearchOptions = {
   query: string;
   type?: SearchType;
   projectId?: string;
+  projectIds?: string[];
   allProjects?: boolean;
   collectionId?: string;
   personId?: string;
@@ -90,6 +91,7 @@ function taskSearch(
   projectId: string | undefined,
   allProjects: boolean,
   limit: number,
+  projectIds?: string[],
 ): RankedResult[] {
   if (!allProjects && !projectId) {
     throw new SearchError('project_id is required for task search unless all_projects is set');
@@ -97,6 +99,10 @@ function taskSearch(
   const projectScope: SQL = allProjects
     ? sql.empty()
     : sql`AND tasks.project_id = ${projectId}`;
+  if (projectIds?.length === 0) return [];
+  const accessScope = projectIds
+    ? sql`AND tasks.project_id IN (${sql.join(projectIds.map((id) => sql`${id}`), sql`, `)})`
+    : sql.empty();
   const rows = db.all<RawSearchRow>(sql`
     SELECT
       tasks.id,
@@ -115,6 +121,7 @@ function taskSearch(
     INNER JOIN projects ON projects.id = tasks.project_id
     WHERE task_search MATCH ${matchQuery}
     ${projectScope}
+    ${accessScope}
     ORDER BY exact DESC, rank ASC, tasks.updated_at DESC
     LIMIT ${limit}
   `);
@@ -171,9 +178,10 @@ function ideaSearch(
       AND (
         ideas.owner_id = ${personId}
         OR EXISTS (
-          SELECT 1 FROM project_guests AS search_guest
-          WHERE search_guest.project_id = ideas.promoted_project_id
-            AND search_guest.person_id = ${personId}
+          SELECT 1 FROM project_access
+          WHERE project_access.project_id = ideas.promoted_project_id
+            AND project_access.person_id = ${personId}
+            AND project_access.role IN ('owner', 'member')
         )
       )
     ${collectionScope}
@@ -223,7 +231,7 @@ export function search(db: TaskyardDb, options: SearchOptions): SearchResponse {
   const results: RankedResult[] = [];
   if (type === 'task' || type === 'all') {
     results.push(
-      ...taskSearch(db, query, matchQuery, options.projectId, Boolean(options.allProjects), limit),
+      ...taskSearch(db, query, matchQuery, options.projectId, Boolean(options.allProjects), limit, options.projectIds),
     );
   }
   if (type === 'idea' || type === 'all') {

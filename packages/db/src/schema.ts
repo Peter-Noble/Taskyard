@@ -1,4 +1,4 @@
-import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const machines = sqliteTable('machines', {
   id: text('id').primaryKey(),
@@ -164,8 +164,8 @@ export const collectionIdeas = sqliteTable(
   (table) => [primaryKey({ columns: [table.collectionId, table.ideaId] })],
 );
 
-export const projectGuests = sqliteTable(
-  'project_guests',
+export const projectAccess = sqliteTable(
+  'project_access',
   {
     projectId: text('project_id')
       .notNull()
@@ -173,8 +173,50 @@ export const projectGuests = sqliteTable(
     personId: text('person_id')
       .notNull()
       .references(() => people.id),
+    role: text('role', { enum: ['owner', 'member', 'guest'] }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.projectId, table.personId] })],
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.personId] }),
+    index('project_access_person_idx').on(table.personId),
+  ],
+);
+
+export const tickets = sqliteTable(
+  'tickets',
+  {
+    id: text('id').primaryKey(),
+    number: integer('number').notNull(),
+    projectId: text('project_id').notNull().references(() => projects.id),
+    authorId: text('author_id').notNull().references(() => people.id),
+    authorName: text('author_name').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    type: text('type', { enum: ['feature', 'bug', 'documentation'] }).notNull(),
+    priority: text('priority', { enum: ['low', 'medium', 'high', 'critical'] }),
+    status: text('status', {
+      enum: ['waiting_for_triage', 'waiting_for_info', 'in_progress', 'backlog', 'closed'],
+    }).notNull().default('waiting_for_triage'),
+    taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('tickets_number_unique').on(table.number),
+    index('tickets_project_updated_idx').on(table.projectId, table.updatedAt),
+  ],
+);
+
+export const ticketComments = sqliteTable(
+  'ticket_comments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ticketId: text('ticket_id').notNull().references(() => tickets.id),
+    authorId: text('author_id').notNull().references(() => people.id),
+    authorName: text('author_name').notNull(),
+    text: text('text').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [index('ticket_comments_ticket_idx').on(table.ticketId)],
 );
 
 export const threads = sqliteTable('threads', {

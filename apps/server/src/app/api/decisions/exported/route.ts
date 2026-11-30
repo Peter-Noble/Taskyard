@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   if (!body.project_id || !Array.isArray(body.ids)) {
     return jsonError('project_id and ids are required');
   }
+  if (!gate.projectIds.includes(body.project_id)) return jsonError('Project not found', 404);
 
   const db = getDb();
   try {

@@ -1,5 +1,5 @@
 import type { TaskStatus, UpdateTaskRequest } from '@taskyard/protocol';
-import { getDb, getTaskDetail, updateTask } from '@taskyard/core';
+import { getDb, getTaskProjectId, getTaskDetail, updateTask } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession, sessionActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
@@ -23,6 +23,8 @@ export async function GET(req: Request, { params }: Params) {
 
   const { id } = await params;
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   const task = getTaskDetail(db, id);
   if (!task) return jsonError('Task not found', 404);
   return jsonOk({ task });
@@ -45,6 +47,8 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   const db = getDb();
+  const projectId = getTaskProjectId(db, id);
+  if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const task = updateTask(db, id, { ...body, actor: sessionActor(gate) });
     if (!task) return jsonError('Task not found', 404);

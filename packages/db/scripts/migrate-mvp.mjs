@@ -306,16 +306,110 @@ if (!hasTable('collection_ideas')) {
   console.log('created collection_ideas');
 }
 
-if (!hasTable('project_guests')) {
-  db.exec(`
-    CREATE TABLE project_guests (
+db.transaction(() => {
+  if (!hasTable('project_access')) {
+    db.exec(`
+      CREATE TABLE project_access (
+        project_id text NOT NULL REFERENCES projects(id),
+        person_id text NOT NULL REFERENCES people(id),
+        role text NOT NULL,
+        PRIMARY KEY (project_id, person_id)
+      );
+      CREATE INDEX project_access_person_idx ON project_access(person_id);
+
+      INSERT INTO project_access (project_id, person_id, role)
+      SELECT projects.id, first_person.id, 'owner'
+      FROM projects
+      CROSS JOIN (SELECT id FROM people ORDER BY created_at, rowid LIMIT 1) AS first_person;
+    `);
+  }
+  if (hasTable('project_guests')) {
+    db.exec(`
+      INSERT OR IGNORE INTO project_access (project_id, person_id, role)
+      SELECT project_id, person_id, 'member' FROM project_guests;
+      DROP TABLE project_guests;
+    `);
+  }
+})();
+
+function ticketTableSql(name) {
+  return `
+    CREATE TABLE ${name} (
+      id text PRIMARY KEY NOT NULL,
+      number integer NOT NULL,
       project_id text NOT NULL REFERENCES projects(id),
-      person_id text NOT NULL REFERENCES people(id),
-      PRIMARY KEY (project_id, person_id)
+      author_id text NOT NULL REFERENCES people(id),
+      author_name text NOT NULL,
+      title text NOT NULL,
+      description text NOT NULL,
+      type text NOT NULL,
+      priority text,
+      status text NOT NULL DEFAULT 'waiting_for_triage',
+      task_id text REFERENCES tasks(id) ON DELETE SET NULL,
+      created_at integer NOT NULL,
+      updated_at integer NOT NULL
     );
-  `);
-  console.log('created project_guests');
+  `;
 }
+
+if (!hasTable('tickets')) {
+  db.exec(ticketTableSql('tickets'));
+} else {
+  const ticketCols = db.prepare('PRAGMA table_info(tickets)').all();
+  const status = ticketCols.find((column) => column.name === 'status');
+  const priority = ticketCols.find((column) => column.name === 'priority');
+  const hasNumber = ticketCols.some((column) => column.name === 'number');
+  if (!hasNumber || status?.dflt_value !== "'waiting_for_triage'"
+      || !priority || priority.notnull || priority.dflt_value !== null) {
+    const numberSql = hasNumber ? 'number' : 'row_number() OVER (ORDER BY created_at, id)';
+    const prioritySql = priority ? 'priority' : 'NULL';
+
+    // Ticket comments keep their foreign keys to the same ticket UUIDs.
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(`
+          ${ticketTableSql('tickets_next')}
+          INSERT INTO tickets_next (
+            id, number, project_id, author_id, author_name, title, description,
+            type, priority, status, task_id, created_at, updated_at
+          )
+          SELECT id, ${numberSql}, project_id, author_id, author_name, title, description,
+            type, ${prioritySql},
+            CASE status
+              WHEN 'open' THEN 'waiting_for_triage'
+              WHEN 'planned' THEN 'backlog'
+              ELSE status
+            END,
+            task_id, created_at, updated_at
+          FROM tickets;
+          DROP TABLE tickets;
+          ALTER TABLE tickets_next RENAME TO tickets;
+        `);
+        if (db.prepare('PRAGMA foreign_key_check').all().length) {
+          throw new Error('Ticket migration would leave invalid foreign keys.');
+        }
+      }).immediate();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+    console.log('migrated ticket numbers and statuses');
+  }
+}
+
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS tickets_number_unique ON tickets(number);
+  CREATE INDEX IF NOT EXISTS tickets_project_updated_idx ON tickets(project_id, updated_at);
+  CREATE TABLE IF NOT EXISTS ticket_comments (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    ticket_id text NOT NULL REFERENCES tickets(id),
+    author_id text NOT NULL REFERENCES people(id),
+    author_name text NOT NULL,
+    text text NOT NULL,
+    created_at integer NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS ticket_comments_ticket_idx ON ticket_comments(ticket_id);
+`);
 
 const ideaThreadCols = columns('threads');
 if (!ideaThreadCols.has('idea_id')) {

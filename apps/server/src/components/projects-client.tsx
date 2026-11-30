@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { ProjectAccessEditor } from '@/components/project-access-editor';
+import { useSessionPerson } from '@/components/providers';
 import { useTestData } from '@/lib/hooks/use-test-data';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
 import { TEST_PROJECTS } from '@/lib/test-data/fixtures';
@@ -366,11 +368,13 @@ function ProjectRow({
   testDataOn,
   onSaved,
   archived,
+  expanded,
 }: {
   project: Project;
   testDataOn: boolean;
   onSaved: () => void;
   archived?: boolean;
+  expanded: boolean;
 }) {
   const [name, setName] = useState(initial.name);
   const [repoUrl, setRepoUrl] = useState(initial.repo_url ?? '');
@@ -378,6 +382,7 @@ function ProjectRow({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const counts = taskCounts(initial);
+  const canManage = initial.role === 'owner' || testDataOn;
 
   const save = useCallback(async () => {
     if (testDataOn) {
@@ -481,74 +486,79 @@ function ProjectRow({
         ) : null}
       </dl>
 
-      <div className="project-detail-form">
-        <label className="form-field form-field-full">
-          <span className="form-label">Name</span>
-          <input
-            type="text"
-            className="form-input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            disabled={testDataOn}
-          />
-        </label>
-        <label className="form-field form-field-full">
-          <span className="form-label">Repository (HTTPS, optional)</span>
-          <input
-            type="url"
-            className="form-input spec-mono"
-            value={repoUrl}
-            onChange={(e) => setRepoUrl(e.target.value)}
-            placeholder="https://github.com/org/repo.git"
-            disabled={testDataOn}
-          />
-        </label>
-        <p className="project-form-hint">
-          Private HTTPS repos authenticate via the <code className="spec-mono">GIT_PAT</code> vault
-          key on each worker.
-        </p>
-        <label className="form-field form-field-full">
-          <span className="form-label">Default branch</span>
-          <input
-            type="text"
-            className="form-input spec-mono"
-            value={defaultBranch}
-            onChange={(e) => setDefaultBranch(e.target.value)}
-            disabled={testDataOn}
-          />
-        </label>
-      </div>
+      {canManage ? (
+        <>
+          <div className="project-detail-form">
+            <label className="form-field form-field-full">
+              <span className="form-label">Name</span>
+              <input
+                type="text"
+                className="form-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={testDataOn}
+              />
+            </label>
+            <label className="form-field form-field-full">
+              <span className="form-label">Repository (HTTPS, optional)</span>
+              <input
+                type="url"
+                className="form-input spec-mono"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
+                placeholder="https://github.com/org/repo.git"
+                disabled={testDataOn}
+              />
+            </label>
+            <p className="project-form-hint">
+              Private HTTPS repos authenticate via the <code className="spec-mono">GIT_PAT</code> vault
+              key on each worker.
+            </p>
+            <label className="form-field form-field-full">
+              <span className="form-label">Default branch</span>
+              <input
+                type="text"
+                className="form-input spec-mono"
+                value={defaultBranch}
+                onChange={(e) => setDefaultBranch(e.target.value)}
+                disabled={testDataOn}
+              />
+            </label>
+          </div>
 
-      <div className="overview-item-actions project-item-actions">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => void save()}
-          disabled={saving || testDataOn}
-        >
-          {saving ? '…' : 'Save'}
-        </button>
-        {archived ? (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => void setArchived(false)}
-            disabled={saving || testDataOn}
-          >
-            Restore
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => void setArchived(true)}
-            disabled={saving || testDataOn}
-          >
-            Archive
-          </button>
-        )}
-        {message ? <span className="project-save-msg">{message}</span> : null}
-      </div>
+          <div className="overview-item-actions project-item-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void save()}
+              disabled={saving || testDataOn}
+            >
+              {saving ? '…' : 'Save'}
+            </button>
+            {archived ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => void setArchived(false)}
+                disabled={saving || testDataOn}
+              >
+                Restore
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => void setArchived(true)}
+                disabled={saving || testDataOn}
+              >
+                Archive
+              </button>
+            )}
+            {message ? <span className="project-save-msg">{message}</span> : null}
+          </div>
+          {expanded && !testDataOn ? <ProjectAccessEditor projectId={initial.id} /> : null}
+        </>
+      ) : null}
     </>
   );
 }
@@ -683,6 +693,7 @@ function ProjectSection({
                     testDataOn={testDataOn}
                     onSaved={onSaved}
                     archived={muted}
+                    expanded={expanded}
                   />
                 </div>
               </li>
@@ -695,6 +706,7 @@ function ProjectSection({
 }
 
 export function ProjectsClient() {
+  const person = useSessionPerson();
   const { useTestData: testDataOn } = useTestData();
   const { data, loading, refresh } = useJsonFetch<{ projects: Project[] }>(
     '/api/projects?include_archived=1',
@@ -776,9 +788,11 @@ export function ProjectsClient() {
                 Collections
               </button>
             )}
-            <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-              New project
-            </button>
+            {person?.canCreateProject || testDataOn ? (
+              <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+                New project
+              </button>
+            ) : null}
           </div>
         </div>
         {!testDataOn && collectionsLoaded && collections.length === 0 ? (

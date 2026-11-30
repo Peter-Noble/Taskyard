@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import './globals.css';
-import { getDb, seedProjectsIfEmpty } from '@taskyard/core';
 import { shouldShowSandboxChrome } from '@taskyard/db';
 import { AuthGate } from '@/components/auth-gate';
 import { Providers } from '@/components/providers';
@@ -19,7 +18,6 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  seedProjectsIfEmpty(getDb());
   const jar = await cookies();
   const gate = readWebGate(jar.get(SESSION_COOKIE)?.value);
   const collectionId = jar.get(ACTIVE_COLLECTION_COOKIE)?.value || null;

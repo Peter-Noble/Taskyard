@@ -1,5 +1,5 @@
 import type { ReorderProjectsRequest } from '@taskyard/protocol';
-import { getDb, ProjectError, reorderProjects } from '@taskyard/core';
+import { getDb, listProjects, ProjectError, reorderProjects } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { requireFullSession } from '@/lib/people-api';
 
@@ -19,9 +19,10 @@ export async function POST(req: Request) {
   }
 
   const db = getDb();
+  if (body.ids.some((id) => !gate.projectIds.includes(id))) return jsonError('Project not found', 404);
   try {
-    const projects = reorderProjects(db, body.ids);
-    return jsonOk({ projects });
+    reorderProjects(db, body.ids);
+    return jsonOk({ projects: listProjects(db, { includeArchived: true, personId: gate.person.id }) });
   } catch (err) {
     if (err instanceof ProjectError) {
       return jsonError(err.message, 400, { code: 'PROJECT_ERROR' });

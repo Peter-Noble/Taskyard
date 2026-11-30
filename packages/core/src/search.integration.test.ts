@@ -11,7 +11,7 @@ import {
 } from './ideas.js';
 import { createProject } from './projects.js';
 import { addTaskComment, addTaskDecision, createTask, updateTask } from './tasks.js';
-import { people, projectGuests } from '@taskyard/db';
+import { people, projectAccess } from '@taskyard/db';
 import { search, searchQueryForFts, SearchError } from './search.js';
 
 function seedPerson(db: TestDbContext['db'], id: string) {
@@ -31,7 +31,7 @@ describe('full-text search', () => {
   beforeEach(() => {
     context = createTestDb();
     seedPerson(context.db, 'owner');
-    seedPerson(context.db, 'guest');
+    seedPerson(context.db, 'member');
     seedPerson(context.db, 'other');
   });
 
@@ -88,6 +88,8 @@ describe('full-text search', () => {
   });
 
   it('searches readable ideas by collection and includes archived and promoted ideas', () => {
+    const existingProject = createProject(context.db, { name: 'Existing project' });
+    context.db.insert(projectAccess).values({ projectId: existingProject.id, personId: 'owner', role: 'owner' }).run();
     const collection = createCollection(context.db, 'owner', 'Work');
     const otherCollection = createCollection(context.db, 'owner', 'Personal');
     const idea = createIdea(context.db, 'owner', {
@@ -126,14 +128,15 @@ describe('full-text search', () => {
     }).results[0]).toMatchObject({ status: 'archived' });
 
     const promoted = promoteIdea(context.db, idea.id, 'owner', { default_branch: 'main' });
-    context.db.insert(projectGuests).values({
+    context.db.insert(projectAccess).values({
       projectId: promoted.project.id,
-      personId: 'guest',
+      personId: 'member',
+      role: 'member',
     }).run();
     expect(search(context.db, {
       query: 'moonquakes',
       type: 'idea',
-      personId: 'guest',
+      personId: 'member',
     }).results[0]).toMatchObject({ id: idea.id, status: 'promoted' });
   });
 

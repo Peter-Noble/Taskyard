@@ -5,7 +5,9 @@ import { collectionErrorResponse, collectionJson, requireFullSession } from '@/l
 export async function GET(req: Request) {
   const gate = requireFullSession(req);
   if (!gate.ok) return gate.response;
-  return jsonOk({ collections: listCollections(getDb(), gate.personId).map(collectionJson) });
+  return jsonOk({
+    collections: listCollections(getDb(), gate.personId).map((collection) => collectionJson(collection, gate.projectIds)),
+  });
 }
 
 export async function POST(req: Request) {
@@ -20,7 +22,7 @@ export async function POST(req: Request) {
   if (typeof body.name !== 'string') return jsonError('name is required');
   try {
     const collection = createCollection(getDb(), gate.personId, body.name);
-    return jsonOk({ collection: collectionJson(collection) }, 201);
+    return jsonOk({ collection: collectionJson(collection, gate.projectIds) }, 201);
   } catch (err) {
     return collectionErrorResponse(err, 'Failed to create the collection');
   }

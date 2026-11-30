@@ -10,6 +10,7 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const projectId = params.get('project_id');
   if (!projectId) return jsonError('project_id is required');
+  if (!gate.projectIds.includes(projectId)) return jsonError('Project not found', 404);
 
   const db = getDb();
   try {
