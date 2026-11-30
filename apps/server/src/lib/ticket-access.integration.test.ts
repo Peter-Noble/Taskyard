@@ -211,8 +211,13 @@ describe('ticket and project access', () => {
     expect((await approveCli.POST(approval)).status).toBe(200);
     const session = pollCliLogin(context.db, login.secret);
     if (session.status !== 'approved') throw new Error('Expected an approved Guest terminal session');
-    const cliRequest = (path: string) => new NextRequest(`http://localhost${path}`, {
-      headers: { Authorization: `Bearer ${session.token}` },
+    const cliRequest = (path: string, method = 'GET', body?: object, token = session.token) => new NextRequest(`http://localhost${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
     });
     const shortIdRequest = cliRequest('/api/tickets/tkt-2');
     expect(middleware(shortIdRequest).headers.get('x-middleware-next')).toBe('1');
@@ -221,6 +226,25 @@ describe('ticket and project access', () => {
     expect((await byShortId.json()).ticket).toEqual(guestView);
     expect((await ticket.GET(cliRequest('/api/tickets/TKT-3'), params('TKT-3'))).status).toBe(404);
     expect(middleware(cliRequest('/api/tasks')).status).toBe(403);
+    const commentRequest = cliRequest('/api/tickets/TKT-2/comments', 'POST', { text: 'Comment from the terminal.' });
+    expect(middleware(commentRequest).headers.get('x-middleware-next')).toBe('1');
+    const commented = await comments.POST(commentRequest, params('TKT-2'));
+    expect(commented.status).toBe(201);
+    const guestDiscussion = (await commented.json()).ticket.comments;
+    expect(guestDiscussion.at(-1)).toMatchObject({ author: 'guest', text: 'Comment from the terminal.' });
+    const guestUpdate = await ticket.PATCH(cliRequest('/api/tickets/TKT-2', 'PATCH', {
+      type: 'feature', status: 'backlog', priority: 'low',
+    }), params('TKT-2'));
+    expect(guestUpdate.status).toBe(403);
+
+    const memberToken = createSession(context.db, 'mixed', { kind: 'cli', mustChangePassword: false }).token;
+    const memberUpdate = await ticket.PATCH(cliRequest(`/api/tickets/${workReport.short_id}`, 'PATCH', {
+      type: 'feature', status: 'in_progress', priority: 'critical',
+    }, memberToken), params(workReport.short_id));
+    expect(memberUpdate.status).toBe(200);
+    expect((await memberUpdate.json()).ticket).toMatchObject({
+      type: 'feature', status: 'in_progress', priority: 'critical',
+    });
     const cliSessionId = personFromToken(context.db, session.token)!.sessionId;
     const revokeRequest = request(`/api/auth/cli/sessions/${cliSessionId}`, guest, 'DELETE');
     expect(middleware(revokeRequest).headers.get('x-middleware-next')).toBe('1');
@@ -242,7 +266,7 @@ describe('ticket and project access', () => {
     await grant(owner, reports, 'mixed', null);
     expect((await ticket.GET(request('/api/tickets/id', mixed), params(reportId))).status).toBe(404);
     const history = (await (await ticket.GET(request('/api/tickets/id', guest), params(reportId))).json()).ticket;
-    expect(history.comments).toEqual(guestView.comments);
+    expect(history.comments).toEqual(guestDiscussion);
 
     const stream = await taskStream.GET(request(`/api/tasks/stream?project_id=${work}`, mixed));
     const reader = stream.body!.getReader();

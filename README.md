@@ -73,9 +73,14 @@ taskyard ticket list
 taskyard ticket list --all-projects
 taskyard ticket list --project <project_id>
 taskyard ticket get TKT-12
+taskyard ticket comment TKT-12 "I can reproduce this."
+taskyard ticket update TKT-12 --type bug --status waiting_for_info --priority high
+taskyard ticket update TKT-12 --clear-priority
 ```
 
 `ticket list` uses the current project when available and lists across accessible projects outside a project checkout. `ticket get` includes the discussion and accepts a ticket number from any accessible project on the server.
+
+Guests can comment in invited projects. Owners and Members can also update ticket type, status, and priority.
 
 ## Monorepo layout
 
