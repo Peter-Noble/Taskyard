@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { TICKET_STATUSES, type Ticket, type TicketDetail, type TicketProject, type TicketStatus } from '@taskyard/protocol';
+import { TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject, type TicketStatus } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { useSessionPerson } from '@/components/providers';
+import { TaskLabelPills } from '@/components/task-label-fields';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
+import { TASK_PRIORITIES, taskTypeMeta } from '@/lib/task-labels';
 import { ticketsHref } from '@/lib/ticket-url';
 
 const statuses: Record<TicketStatus, { label: string; badge: string }> = {
@@ -16,10 +18,6 @@ const statuses: Record<TicketStatus, { label: string; badge: string }> = {
   planned: { label: 'Planned', badge: 'badge-task-progress' },
   closed: { label: 'Closed', badge: 'badge-task-done' },
 };
-
-function ticketType(type: Ticket['type']) {
-  return type === 'bug' ? 'Bug' : 'Feature request';
-}
 
 async function saveTicket(url: string, method: 'POST' | 'PATCH', input?: object) {
   const res = await fetch(url, {
@@ -113,7 +111,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
                     >
                       <strong>{ticket.title}</strong>
                       <span className="ticket-row-meta">
-                        {ticketType(ticket.type)}
+                        {taskTypeMeta(ticket.type).label}
                         <span className={`badge ${statuses[ticket.status].badge}`}>{statuses[ticket.status].label}</span>
                       </span>
                     </Link>
@@ -141,6 +139,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
       {creating && project ? (
         <NewTicketDialog
           projectId={project.id}
+          canTriage={project.role !== 'guest'}
           onCreated={async (ticket) => {
             setCreating(false);
             const current = new URLSearchParams(window.location.search);
@@ -156,8 +155,9 @@ function TicketWorkspace({ projects, project, ticketId }: {
   );
 }
 
-function NewTicketDialog({ projectId, onCreated, onCancel }: {
+function NewTicketDialog({ projectId, canTriage, onCreated, onCancel }: {
   projectId: string;
+  canTriage: boolean;
   onCreated: (ticket: TicketDetail) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -173,6 +173,7 @@ function NewTicketDialog({ projectId, onCreated, onCancel }: {
       await onCreated(await saveTicket('/api/tickets', 'POST', {
         project_id: projectId,
         type: form.get('type'),
+        ...(canTriage ? { priority: form.get('priority') } : {}),
         title: form.get('title'),
         description: form.get('description'),
       }));
@@ -191,11 +192,18 @@ function NewTicketDialog({ projectId, onCreated, onCancel }: {
           <div className="modal-body">
             <label className="form-field">
               <span className="form-label">Type</span>
-              <select className="form-select" name="type">
-                <option value="bug">Bug</option>
-                <option value="feature">Feature request</option>
+              <select className="form-select" name="type" defaultValue="bug">
+                {TICKET_TYPES.map((type) => <option key={type} value={type}>{taskTypeMeta(type).label}</option>)}
               </select>
             </label>
+            {canTriage ? (
+              <label className="form-field">
+                <span className="form-label">Priority</span>
+                <select className="form-select" name="priority" defaultValue="medium">
+                  {TASK_PRIORITIES.map((priority) => <option key={priority.id} value={priority.id}>{priority.label}</option>)}
+                </select>
+              </label>
+            ) : null}
             <label className="form-field">
               <span className="form-label">Title</span>
               <input className="form-input" name="title" maxLength={200} required />
@@ -217,18 +225,20 @@ function NewTicketDialog({ projectId, onCreated, onCancel }: {
   );
 }
 
-function TicketHeader({ title, subtitle, children }: {
+function TicketHeader({ title, subtitle, labels, children }: {
   title: string;
   subtitle?: string;
+  labels?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <header className="panel-head stream-header">
+    <header className="panel-head stream-header ticket-stream-header">
       <div className="stream-header-view">
         <div className="stream-header-main">
           <h2 className="stream-title">{title}</h2>
           {subtitle ? <p className="stream-sub">{subtitle}</p> : null}
         </div>
+        {labels}
         {children ? <div className="stream-header-actions">{children}</div> : null}
       </div>
     </header>
@@ -274,7 +284,23 @@ function TicketPanel({ id, project, onChanged }: {
 
   return (
     <>
-      <TicketHeader title={ticket.title} subtitle={`${ticketType(ticket.type)} · ${project.name}`}>
+      <TicketHeader
+        title={ticket.title}
+        subtitle={project.name}
+        labels={(
+          <TaskLabelPills
+            label="Ticket labels"
+            value={{ taskType: ticket.type, priority: ticket.priority, category: '' }}
+            allowedTypes={TICKET_TYPES}
+            showCategory={false}
+            disabled={pending}
+            onChange={canTriage ? (next) => {
+              if (next.taskType !== ticket.type) return change('', 'PATCH', { type: next.taskType });
+              if (next.priority !== ticket.priority) return change('', 'PATCH', { priority: next.priority });
+            } : undefined}
+          />
+        )}
+      >
         {canTriage ? (
           <>
             <button type="button" className="task-view-details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
@@ -344,7 +370,6 @@ function TicketPanel({ id, project, onChanged }: {
               busy={pending}
               maxLength={20000}
             />
-            <p className="form-help ticket-comment-audience">Visible to everyone with ticket access to this project.</p>
           </footer>
         </div>
       </div>

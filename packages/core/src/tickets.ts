@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { projectAccess, projects, tasks, ticketComments, tickets, type TaskyardDb } from '@taskyard/db';
-import { TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
+import { TASK_PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { PersonRecord } from './people.js';
 import { getProjectRole, isProjectStaff } from './project-access.js';
@@ -17,6 +17,18 @@ function ticketText(value: unknown, label: string, limit: number) {
     throw new TicketError(`${label} must be 1–${limit} characters.`);
   }
   return value.trim();
+}
+
+function ticketType(value: unknown) {
+  const type = TICKET_TYPES.find((candidate) => candidate === value);
+  if (!type) throw new TicketError('Choose a ticket type.');
+  return type;
+}
+
+function ticketPriority(value: unknown) {
+  const priority = TASK_PRIORITIES.find((candidate) => candidate === value);
+  if (!priority) throw new TicketError('Choose a ticket priority.');
+  return priority;
 }
 
 function requireTicketProject(db: TaskyardDb, personId: string, projectId: string) {
@@ -43,6 +55,7 @@ function presentTicket(db: TaskyardDb, row: typeof tickets.$inferSelect, canTria
     title: row.title,
     description: row.description,
     type: row.type,
+    priority: row.priority,
     status: row.status,
     author: row.authorName,
     created_at: row.createdAt.toISOString(),
@@ -81,12 +94,14 @@ export function createTicket(
   db: TaskyardDb,
   person: PersonRecord,
   projectId: string,
-  input: { title?: unknown; description?: unknown; type?: unknown },
+  input: { title?: unknown; description?: unknown; type?: unknown; priority?: unknown },
 ): TicketDetail {
-  const type = TICKET_TYPES.find((value) => value === input.type);
-  if (!type) throw new TicketError('Choose a ticket type.');
   return db.transaction((tx) => {
     const role = requireTicketProject(tx, person.id, projectId);
+    const canTriage = isProjectStaff(role);
+    if (input.priority !== undefined && !canTriage) {
+      throw new TicketError('Project staff can set ticket priority.', 403);
+    }
     const now = new Date();
     const row = tx.insert(tickets).values({
       id: randomUUID(),
@@ -95,11 +110,12 @@ export function createTicket(
       authorName: person.displayName,
       title: ticketText(input.title, 'Title', 200),
       description: ticketText(input.description, 'Description', 20000),
-      type,
+      type: ticketType(input.type),
+      priority: input.priority === undefined ? undefined : ticketPriority(input.priority),
       createdAt: now,
       updatedAt: now,
     }).returning().get();
-    return { ...presentTicket(tx, row, isProjectStaff(role)), comments: [] };
+    return { ...presentTicket(tx, row, canTriage), comments: [] };
   });
 }
 
@@ -126,11 +142,13 @@ export function updateTicket(
   db: TaskyardDb,
   personId: string,
   id: string,
-  input: { status?: unknown; task_id?: unknown },
+  input: { type?: unknown; priority?: unknown; status?: unknown; task_id?: unknown },
 ) {
   return db.transaction((tx) => {
     const row = requireTriage(tx, personId, id);
     const values: Partial<typeof tickets.$inferInsert> = {};
+    if (input.type !== undefined) values.type = ticketType(input.type);
+    if (input.priority !== undefined) values.priority = ticketPriority(input.priority);
     if (input.status !== undefined) {
       const status = TICKET_STATUSES.find((value) => value === input.status);
       if (!status) throw new TicketError('Choose a ticket status.');
@@ -159,6 +177,7 @@ export function createTaskFromTicket(db: TaskyardDb, person: PersonRecord, id: s
       title: row.title,
       description: row.description,
       task_type: row.type,
+      priority: row.priority,
     }, person.displayName);
     tx.update(tickets).set({ taskId: task.id, updatedAt: new Date() }).where(eq(tickets.id, id)).run();
     return getTicket(tx, person.id, id);

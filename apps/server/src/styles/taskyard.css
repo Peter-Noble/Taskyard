@@ -4479,8 +4479,12 @@ html:has(body.launcher-page) {
 }
 
 .ta35-label-pill.is-open,
-.ta35-label-pill:hover {
+button.ta35-label-pill:hover {
   border-color: var(--fg);
+}
+
+span.ta35-label-pill {
+  cursor: default;
 }
 
 .ta35-label-pill-muted {
@@ -4884,8 +4888,10 @@ html:has(body.launcher-page) {
   margin: 0;
 }
 
-.ticket-comment-audience {
-  margin: var(--space-2) 0 0;
+.ticket-stream-header {
+  overflow: visible;
+  position: relative;
+  z-index: 2;
 }
 
 .project-access-editor {
@@ -4928,8 +4934,21 @@ html:has(body.launcher-page) {
     border-bottom: 1px solid var(--border);
   }
 
-  .tickets-workspace .stream-header-view {
-    padding-inline: var(--space-3);
+  .ticket-stream-header {
+    height: auto;
+    max-height: none;
+  }
+
+  .ticket-stream-header .stream-header-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    height: auto;
+    padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
+  }
+
+  .ticket-stream-header .stream-header-main {
+    grid-column: 1 / -1;
   }
 }

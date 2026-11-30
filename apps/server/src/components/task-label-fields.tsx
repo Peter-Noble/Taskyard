@@ -205,17 +205,23 @@ export function TaskLabelCreateFields({
   );
 }
 
-/** Task-page header pills with edit popups — D-008. */
+/** Header pills with edit popups — D-008. */
 export function TaskLabelPills({
   value,
   onChange,
   categorySuggestions = [],
   disabled = false,
+  allowedTypes,
+  showCategory = true,
+  label = 'Task labels',
 }: {
   value: TaskLabelValues;
-  onChange: (next: TaskLabelValues) => void | Promise<void>;
+  onChange?: (next: TaskLabelValues) => void | Promise<void>;
   categorySuggestions?: string[];
   disabled?: boolean;
+  allowedTypes?: readonly TaskType[];
+  showCategory?: boolean;
+  label?: string;
 }) {
   const [open, setOpen] = useState<PillEditor>(null);
   const [categoryDraft, setCategoryDraft] = useState(value.category);
@@ -239,7 +245,7 @@ export function TaskLabelPills({
     const draft = categoryDraftRef.current;
     const current = valueRef.current;
     if (draft.trim() === current.category.trim()) return;
-    void onChangeRef.current({ ...current, category: draft });
+    void onChangeRef.current?.({ ...current, category: draft });
   }
 
   useEffect(() => {
@@ -273,24 +279,32 @@ export function TaskLabelPills({
     });
   }
 
+  const Pill = onChange ? 'button' : 'span';
+  function pillProps(editor: 'type' | 'priority') {
+    if (!onChange) return {};
+    return {
+      type: 'button' as const,
+      'aria-expanded': open === editor,
+      'aria-haspopup': 'dialog' as const,
+      disabled,
+      onClick: () => toggle(editor),
+    };
+  }
+
   return (
-    <div className="ta35-labels-pills" aria-label="Task labels" ref={rootRef}>
+    <div className="ta35-labels-pills" aria-label={label} ref={rootRef}>
       <span className="ta35-label-pill-wrap">
-        <button
-          type="button"
+        <Pill
+          {...pillProps('type')}
           className={`ta35-label-pill ta35-label-pill-type ${type.swatch}${open === 'type' ? ' is-open' : ''}`}
-          aria-expanded={open === 'type'}
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={() => toggle('type')}
         >
           <TypeSwatch typeId={value.taskType} />
           {type.label}
-        </button>
-        {open === 'type' ? (
+        </Pill>
+        {onChange && open === 'type' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change type">
             <div className="ta35-label-popup-options">
-              {TASK_TYPES.map((t) => (
+              {TASK_TYPES.filter((t) => !allowedTypes || allowedTypes.includes(t.id)).map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -310,18 +324,14 @@ export function TaskLabelPills({
       </span>
 
       <span className="ta35-label-pill-wrap">
-        <button
-          type="button"
+        <Pill
+          {...pillProps('priority')}
           className={`ta35-label-pill ta35-label-pill-priority ${taskPriorityTone(value.priority)}${open === 'priority' ? ' is-open' : ''}`}
-          aria-expanded={open === 'priority'}
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={() => toggle('priority')}
         >
           <PrioritySwatch priority={value.priority} />
           {taskPriorityLabel(value.priority)}
-        </button>
-        {open === 'priority' ? (
+        </Pill>
+        {onChange && open === 'priority' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
             <div className="ta35-label-popup-options">
               {TASK_PRIORITIES.map((p) => (
@@ -343,63 +353,65 @@ export function TaskLabelPills({
         ) : null}
       </span>
 
-      <span className="ta35-label-pill-wrap">
-        <button
-          type="button"
-          className={`ta35-label-pill${value.category.trim() ? '' : ' ta35-label-pill-muted'}${open === 'category' ? ' is-open' : ''}`}
-          aria-expanded={open === 'category'}
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={() => toggle('category')}
-        >
-          {value.category.trim() || 'No category'}
-        </button>
-        {open === 'category' ? (
-          <div className="ta35-label-popup ta35-label-popup-category" role="dialog" aria-label="Change category">
-            <label className="ta35-labels-field">
-              <span className="form-label">Category</span>
-              <CategoryInput
-                id={categoryId}
-                value={categoryDraft}
-                onChange={setCategoryDraft}
-                suggestions={categorySuggestions}
-                autoFocus
-                onSubmit={(next) => {
-                  categoryDraftRef.current = next;
-                  setCategoryDraft(next);
-                  const current = valueRef.current;
-                  if (next.trim() !== current.category.trim()) {
-                    void onChangeRef.current({ ...current, category: next });
-                  }
-                  setOpen(null);
-                }}
-              />
-            </label>
-            <div className="ta35-label-popup-actions">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  setCategoryDraft('');
-                  void onChange({ ...value, category: '' });
-                }}
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  commitCategory();
-                  setOpen(null);
-                }}
-              >
-                Done
-              </button>
+      {showCategory && onChange ? (
+        <span className="ta35-label-pill-wrap">
+          <button
+            type="button"
+            className={`ta35-label-pill${value.category.trim() ? '' : ' ta35-label-pill-muted'}${open === 'category' ? ' is-open' : ''}`}
+            aria-expanded={open === 'category'}
+            aria-haspopup="dialog"
+            disabled={disabled}
+            onClick={() => toggle('category')}
+          >
+            {value.category.trim() || 'No category'}
+          </button>
+          {open === 'category' ? (
+            <div className="ta35-label-popup ta35-label-popup-category" role="dialog" aria-label="Change category">
+              <label className="ta35-labels-field">
+                <span className="form-label">Category</span>
+                <CategoryInput
+                  id={categoryId}
+                  value={categoryDraft}
+                  onChange={setCategoryDraft}
+                  suggestions={categorySuggestions}
+                  autoFocus
+                  onSubmit={(next) => {
+                    categoryDraftRef.current = next;
+                    setCategoryDraft(next);
+                    const current = valueRef.current;
+                    if (next.trim() !== current.category.trim()) {
+                      void onChangeRef.current?.({ ...current, category: next });
+                    }
+                    setOpen(null);
+                  }}
+                />
+              </label>
+              <div className="ta35-label-popup-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setCategoryDraft('');
+                    void onChange({ ...value, category: '' });
+                  }}
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    commitCategory();
+                    setOpen(null);
+                  }}
+                >
+                  Done
+                </button>
+              </div>
             </div>
-          </div>
-        ) : null}
-      </span>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   );
 }

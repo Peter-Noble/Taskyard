@@ -1,6 +1,6 @@
-import type { ProjectRole } from './api.js';
+import type { ProjectRole, TaskPriority } from './api.js';
 
-export const TICKET_TYPES = ['bug', 'feature'] as const;
+export const TICKET_TYPES = ['feature', 'bug', 'documentation'] as const;
 export const TICKET_STATUSES = ['open', 'planned', 'closed'] as const;
 export type TicketType = (typeof TICKET_TYPES)[number];
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -24,6 +24,7 @@ export type Ticket = {
   title: string;
   description: string;
   type: TicketType;
+  priority: TaskPriority;
   status: TicketStatus;
   author: string;
   created_at: string;

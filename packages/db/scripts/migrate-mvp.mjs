@@ -341,6 +341,7 @@ db.exec(`
     title text NOT NULL,
     description text NOT NULL,
     type text NOT NULL,
+    priority text NOT NULL DEFAULT 'medium',
     status text NOT NULL DEFAULT 'open',
     task_id text REFERENCES tasks(id) ON DELETE SET NULL,
     created_at integer NOT NULL,
@@ -357,6 +358,11 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS ticket_comments_ticket_idx ON ticket_comments(ticket_id);
 `);
+
+if (!columns('tickets').has('priority')) {
+  db.exec(`ALTER TABLE tickets ADD COLUMN priority text NOT NULL DEFAULT 'medium'`);
+  console.log('added tickets.priority');
+}
 
 const ideaThreadCols = columns('threads');
 if (!ideaThreadCols.has('idea_id')) {
