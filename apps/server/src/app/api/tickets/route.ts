@@ -8,9 +8,13 @@ export async function GET(req: Request) {
   if (!session.ok) return session.response;
   const db = getDb();
   const projects = listTicketProjects(db, session.person.id);
-  const projectId = new URL(req.url).searchParams.get('project_id') ?? projects[0]?.id;
+  const params = new URL(req.url).searchParams;
+  const requestedProject = params.get('project_id');
+  const allProjects = params.get('all_projects') === '1';
+  if (allProjects && requestedProject !== null) return jsonError('Choose a project or all projects.');
+  const projectId = allProjects ? undefined : requestedProject ?? projects[0]?.id;
   try {
-    const tickets = projectId ? listTickets(db, session.person.id, projectId) : [];
+    const tickets = allProjects || projectId ? listTickets(db, session.person.id, projectId) : [];
     return jsonOk({ projects, project_id: projectId ?? null, tickets });
   } catch (err) {
     return ticketErrorResponse(err);

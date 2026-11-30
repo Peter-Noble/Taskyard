@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { projectAccess, projects, tasks, ticketComments, tickets, type TaskyardDb } from '@taskyard/db';
 import { TASK_PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
-import { and, asc, desc, eq, max } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, max } from 'drizzle-orm';
 import type { PersonRecord } from './people.js';
-import { getProjectRole, isProjectStaff } from './project-access.js';
+import { getProjectRole, isProjectStaff, listProjectRoles } from './project-access.js';
 import { createTask, getTaskById } from './tasks.js';
 
 export class TicketError extends Error {
@@ -39,7 +39,13 @@ function requireTicketProject(db: TaskyardDb, personId: string, projectId: strin
 }
 
 function requireTicket(db: TaskyardDb, personId: string, id: string) {
-  const row = db.select().from(tickets).where(eq(tickets.id, id)).get();
+  const key = id.trim();
+  const match = /^TKT-([1-9]\d*)$/i.exec(key);
+  const number = match ? Number(match[1]) : NaN;
+  const lookup = Number.isSafeInteger(number)
+    ? eq(tickets.number, number)
+    : eq(tickets.id, key);
+  const row = db.select().from(tickets).where(lookup).get();
   const role = row && getProjectRole(db, personId, row.projectId);
   if (!row || !role) throw new TicketError('Ticket not found.', 404);
   return { row, role };
@@ -73,16 +79,19 @@ export function listTicketProjects(db: TaskyardDb, personId: string): TicketProj
     .orderBy(asc(projects.name)).all();
 }
 
-export function listTickets(db: TaskyardDb, personId: string, projectId: string) {
-  const role = requireTicketProject(db, personId, projectId);
-  return db.select().from(tickets).where(eq(tickets.projectId, projectId))
+export function listTickets(db: TaskyardDb, personId: string, projectId?: string) {
+  const roles = projectId
+    ? [{ projectId, role: requireTicketProject(db, personId, projectId) }]
+    : listProjectRoles(db, personId);
+  const byProject = new Map(roles.map(({ projectId, role }) => [projectId, role]));
+  return db.select().from(tickets).where(inArray(tickets.projectId, [...byProject.keys()]))
     .orderBy(desc(tickets.updatedAt), desc(tickets.id)).all()
-    .map((row) => presentTicket(db, row, isProjectStaff(role)));
+    .map((row) => presentTicket(db, row, isProjectStaff(byProject.get(row.projectId))));
 }
 
 export function getTicket(db: TaskyardDb, personId: string, id: string): TicketDetail {
   const { row, role } = requireTicket(db, personId, id);
-  const comments = db.select().from(ticketComments).where(eq(ticketComments.ticketId, id))
+  const comments = db.select().from(ticketComments).where(eq(ticketComments.ticketId, row.id))
     .orderBy(asc(ticketComments.id)).all().map((comment) => ({
       id: comment.id,
       author: comment.authorName,
@@ -125,14 +134,14 @@ export function createTicket(
 
 export function commentOnTicket(db: TaskyardDb, person: PersonRecord, id: string, text: unknown) {
   return db.transaction((tx) => {
-    requireTicket(tx, person.id, id);
+    const { row } = requireTicket(tx, person.id, id);
     const now = new Date();
     tx.insert(ticketComments).values({
-      ticketId: id, authorId: person.id, authorName: person.displayName,
+      ticketId: row.id, authorId: person.id, authorName: person.displayName,
       text: ticketText(text, 'Comment', 20000), createdAt: now,
     }).run();
-    tx.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, id)).run();
-    return getTicket(tx, person.id, id);
+    tx.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, row.id)).run();
+    return getTicket(tx, person.id, row.id);
   });
 }
 
@@ -166,9 +175,9 @@ export function updateTicket(
       values.taskId = task.id;
     }
     if (Object.keys(values).length) {
-      tx.update(tickets).set({ ...values, updatedAt: new Date() }).where(eq(tickets.id, id)).run();
+      tx.update(tickets).set({ ...values, updatedAt: new Date() }).where(eq(tickets.id, row.id)).run();
     }
-    return getTicket(tx, personId, id);
+    return getTicket(tx, personId, row.id);
   });
 }
 
@@ -183,7 +192,7 @@ export function createTaskFromTicket(db: TaskyardDb, person: PersonRecord, id: s
       task_type: row.type,
       priority: row.priority ?? undefined,
     }, person.displayName);
-    tx.update(tickets).set({ taskId: task.id, updatedAt: new Date() }).where(eq(tickets.id, id)).run();
-    return getTicket(tx, person.id, id);
+    tx.update(tickets).set({ taskId: task.id, updatedAt: new Date() }).where(eq(tickets.id, row.id)).run();
+    return getTicket(tx, person.id, row.id);
   });
 }

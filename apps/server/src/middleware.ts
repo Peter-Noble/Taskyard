@@ -33,7 +33,9 @@ export function middleware(req: NextRequest): NextResponse {
   } else if (route === 'POST /api/projects') {
     const gate = requireSignedInSession(req);
     response = gate.ok ? NextResponse.next() : gate.response;
-  } else if (pathname === '/api/tickets' || pathname.startsWith('/api/tickets/') || route === 'PATCH /api/auth/profile') {
+  } else if (pathname === '/api/tickets' || pathname.startsWith('/api/tickets/')
+    || route === 'PATCH /api/auth/profile' || route === 'POST /api/auth/cli/approve'
+    || (req.method === 'DELETE' && /^\/api\/auth\/cli\/sessions\/[^/]+$/.test(pathname))) {
     const gate = requireSignedInSession(req);
     if (!gate.ok) response = gate.response;
     else if (needsFirstProject(getDb(), gate.person.id)) response = jsonError('Create the first project to continue.', 403);
@@ -53,7 +55,7 @@ export function middleware(req: NextRequest): NextResponse {
 export const config = {
   matcher: [
     '/api/:path*', '/overview', '/dashboard', '/projects', '/ideas', '/people',
-    '/machines', '/auto', '/install', '/activate', '/threads/:path*',
+    '/machines', '/auto', '/install', '/threads/:path*',
   ],
   runtime: 'nodejs',
 };

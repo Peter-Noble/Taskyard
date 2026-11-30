@@ -1,9 +1,11 @@
-import { createSession, createTask, getDb, getProjectRole, getTaskById } from '@taskyard/core';
+import { createSession, createTask, getDb, getProjectRole, getTaskById, personFromToken, pollCliLogin, startCliLogin } from '@taskyard/core';
 import { people, threads } from '@taskyard/db';
 import { createTestDb, type TestDbContext } from '@taskyard/test-utils';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as setup from '@/app/api/auth/setup/route';
+import * as approveCli from '@/app/api/auth/cli/approve/route';
+import * as revokeCli from '@/app/api/auth/cli/sessions/[id]/route';
 import * as access from '@/app/api/projects/[id]/access/route';
 import * as project from '@/app/api/projects/[id]/route';
 import * as projects from '@/app/api/projects/route';
@@ -130,13 +132,16 @@ describe('ticket and project access', () => {
     });
     const reportId = await report(guest, reports, 'Bug posted by Guest');
     const privateId = await report(owner, privateProject, 'Private ticket');
+    const privateTicket = (await (await ticket.GET(request('/api/tickets/id', owner), params(privateId))).json()).ticket;
+    expect(privateTicket.short_id).toBe('TKT-3');
     expect((await ticket.GET(request('/api/tickets/id', mixed), params(privateId))).status).toBe(404);
+    expect((await ticket.GET(request('/api/tickets/TKT-3', mixed), params('TKT-3'))).status).toBe(404);
     expect((await tickets.GET(request(`/api/tickets?project_id=${privateProject}`, mixed))).status).toBe(404);
     for (const fields of [{ status: 'closed' }, { type: 'feature' }, { priority: 'high' }, { priority: null }]) {
       expect((await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', fields), params(reportId))).status).toBe(403);
     }
     expect((await ticketTask.POST(request('/api/tickets/id/task', mixed, 'POST'), params(reportId))).status).toBe(403);
-    const secondGuestComment = await comments.POST(request('/api/tickets/id/comments', mixed, 'POST', { text: 'I see it too.' }), params(reportId));
+    const secondGuestComment = await comments.POST(request('/api/tickets/TKT-2/comments', mixed, 'POST', { text: 'I see it too.' }), params('TKT-2'));
     expect(secondGuestComment.status).toBe(201);
     const ownerComment = await comments.POST(request('/api/tickets/id/comments', owner, 'POST', { text: 'Thanks for the report.' }), params(reportId));
     expect(ownerComment.status).toBe(201);
@@ -195,6 +200,32 @@ describe('ticket and project access', () => {
     expect(guestView.comments.map((comment: { author: string }) => comment.author)).toEqual(['mixed', 'owner']);
     expect(guestView).not.toHaveProperty('task');
     expect(guestView).toMatchObject({ status: 'waiting_for_triage', type: 'documentation', priority: 'high' });
+
+    const allTickets = (await (await tickets.GET(request('/api/tickets?all_projects=1', mixed))).json()).tickets;
+    expect(new Set(allTickets.map((entry: { project_id: string }) => entry.project_id))).toEqual(new Set([reports, work]));
+    expect(allTickets.find((entry: { id: string }) => entry.id === reportId)).not.toHaveProperty('task');
+
+    const login = startCliLogin(context.db);
+    const approval = request('/api/auth/cli/approve', guest, 'POST', { code: login.code });
+    expect(middleware(approval).headers.get('x-middleware-next')).toBe('1');
+    expect((await approveCli.POST(approval)).status).toBe(200);
+    const session = pollCliLogin(context.db, login.secret);
+    if (session.status !== 'approved') throw new Error('Expected an approved Guest terminal session');
+    const cliRequest = (path: string) => new NextRequest(`http://localhost${path}`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
+    const shortIdRequest = cliRequest('/api/tickets/tkt-2');
+    expect(middleware(shortIdRequest).headers.get('x-middleware-next')).toBe('1');
+    const byShortId = await ticket.GET(shortIdRequest, params('tkt-2'));
+    expect(byShortId.status).toBe(200);
+    expect((await byShortId.json()).ticket).toEqual(guestView);
+    expect((await ticket.GET(cliRequest('/api/tickets/TKT-3'), params('TKT-3'))).status).toBe(404);
+    expect(middleware(cliRequest('/api/tasks')).status).toBe(403);
+    const cliSessionId = personFromToken(context.db, session.token)!.sessionId;
+    const revokeRequest = request(`/api/auth/cli/sessions/${cliSessionId}`, guest, 'DELETE');
+    expect(middleware(revokeRequest).headers.get('x-middleware-next')).toBe('1');
+    expect((await revokeCli.DELETE(revokeRequest, params(cliSessionId))).status).toBe(200);
+    expect((await ticket.GET(cliRequest('/api/tickets/TKT-2'), params('TKT-2'))).status).toBe(401);
 
     const internalProjects = (await (await projects.GET(request('/api/projects', mixed))).json()).projects;
     expect(internalProjects.map((entry: { id: string }) => entry.id)).toEqual([work]);

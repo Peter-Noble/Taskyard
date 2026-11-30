@@ -6,6 +6,7 @@ import { registerAuthCommands } from './register-auth-commands.js';
 import { registerIdeaCommands } from './register-idea-commands.js';
 import { registerSearchCommands } from './register-search-commands.js';
 import { registerTaskCommands } from './register-task-commands.js';
+import { registerTicketCommands } from './register-ticket-commands.js';
 
 loadTaskyardEnv();
 import { runTui } from './tui.js';
@@ -49,6 +50,7 @@ registerTaskCommands(program);
 registerAuthCommands(program);
 registerIdeaCommands(program);
 registerSearchCommands(program);
+registerTicketCommands(program);
 registerAgentsRefresh(program);
 
 await program.parseAsync();
