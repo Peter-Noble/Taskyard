@@ -24,7 +24,7 @@ function TypeSwatch({ typeId }: { typeId: TaskType }) {
   return <span className={`ta35-type-swatch ${taskTypeMeta(typeId).swatch}`} aria-hidden="true" />;
 }
 
-function PrioritySwatch({ priority }: { priority: TaskPriority }) {
+function PrioritySwatch({ priority }: { priority: TaskPriority | null }) {
   return (
     <span className={`ta35-priority-swatch ${taskPriorityTone(priority)}`} aria-hidden="true" />
   );
@@ -186,7 +186,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
         <label className="ta35-labels-field">
           <span className="form-label">Priority</span>
           <span className="ta35-labels-select-wrap">
-            {value.priority === null ? null : <PrioritySwatch priority={value.priority} />}
+            <PrioritySwatch priority={value.priority} />
             <select
               className="form-select form-select-compact ta35-labels-control"
               aria-label="Priority"
@@ -344,10 +344,8 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
           {...pillProps('priority')}
           className={`ta35-label-pill ta35-label-pill-priority ${priorityTone}${open === 'priority' ? ' is-open' : ''}`}
         >
-          {value.priority === null ? 'No priority' : <>
-            <PrioritySwatch priority={value.priority} />
-            {taskPriorityLabel(value.priority)}
-          </>}
+          <PrioritySwatch priority={value.priority} />
+          {taskPriorityLabel(value.priority)}
         </Pill>
         {onChange && open === 'priority' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
@@ -361,7 +359,8 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
                     setOpen(null);
                   }}
                 >
-                  No priority
+                  <PrioritySwatch priority={null} />
+                  {taskPriorityLabel(null)}
                 </button>
               ) : null}
               {TASK_PRIORITIES.map((p) => (

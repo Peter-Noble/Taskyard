@@ -12,15 +12,13 @@ export function TaskRailCardContent({ shortId, title, type, priority, status, st
   children?: ReactNode;
 }) {
   const typeMeta = taskTypeMeta(type);
-  const priorityLabel = priority === null ? 'No priority' : taskPriorityLabel(priority);
-  const priorityTone = priority === null ? 'priority-unset' : taskPriorityTone(priority);
   return (
     <div className="task-item-row">
-      <div className="task-item-id-col" title={`${typeMeta.label} · ${priorityLabel}`}>
+      <div className="task-item-id-col" title={`${typeMeta.label} · ${taskPriorityLabel(priority)}`}>
         <span className="entity-num">{shortId}</span>
         <span className="task-item-swatches">
           <span className={`ta35-type-swatch ${typeMeta.swatch}`} aria-hidden="true" />
-          <span className={`ta35-priority-swatch ${priorityTone}`} aria-hidden="true" />
+          <span className={`ta35-priority-swatch ${taskPriorityTone(priority)}`} aria-hidden="true" />
         </span>
       </div>
       <div className="task-item-main">
