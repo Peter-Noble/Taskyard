@@ -4196,6 +4196,11 @@ html:has(body.launcher-page) {
   background: oklch(72% 0.01 250);
 }
 
+.ta35-priority-swatch.priority-unset {
+  background: white;
+  border: 1px solid oklch(72% 0.01 250);
+}
+
 .ta35-priority-swatch.priority-medium {
   background: oklch(55% 0.12 145);
 }
