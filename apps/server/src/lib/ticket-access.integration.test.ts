@@ -18,6 +18,7 @@ import * as tickets from '@/app/api/tickets/route';
 import * as ticket from '@/app/api/tickets/[id]/route';
 import * as comments from '@/app/api/tickets/[id]/comments/route';
 import * as ticketTask from '@/app/api/tickets/[id]/task/route';
+import * as ticketStatusSummary from '@/app/api/tickets/status-summary/route';
 import { readWebGate } from '@/lib/web-session';
 import { middleware } from '@/middleware';
 
@@ -97,6 +98,40 @@ describe('ticket and project access', () => {
     expect(getProjectRole(context.db, gate.person.id, firstProject)).toBe('owner');
     const secondProject = await addProject(token!, 'Second project');
     expect(getProjectRole(context.db, gate.person.id, secondProject)).toBe('owner');
+  });
+
+  it('summarizes open and triage tickets only in projects where the person is staff', async () => {
+    const owner = account('owner', new Date(1_000));
+    const guest = account('guest');
+    const mixed = account('mixed');
+    const work = await addProject(owner, 'Work');
+    const reports = await addProject(owner, 'Reports');
+    await grant(owner, work, 'mixed', 'member');
+    await grant(owner, reports, 'mixed', 'guest');
+    await grant(owner, reports, 'guest', 'guest');
+    await report(owner, reports, 'Guest-only triage for mixed');
+
+    const path = '/api/tickets/status-summary';
+    const summary = async (token: string) => {
+      const response = await ticketStatusSummary.GET(request(path, token));
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect((await ticketStatusSummary.GET(request(path))).status).toBe(401);
+    expect((await ticketStatusSummary.GET(request(path, guest))).status).toBe(403);
+    expect(await summary(owner)).toEqual({ hasTriage: true, hasOpen: true });
+    expect(await summary(mixed)).toEqual({ hasTriage: false, hasOpen: false });
+
+    const workTicket = await report(mixed, work, 'Work triage');
+    expect(await summary(mixed)).toEqual({ hasTriage: true, hasOpen: true });
+    const needsInfo = await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', { status: 'waiting_for_info' }), params(workTicket));
+    expect(needsInfo.status).toBe(200);
+    expect(await summary(mixed)).toEqual({ hasTriage: false, hasOpen: true });
+    const closed = await ticket.PATCH(request('/api/tickets/id', mixed, 'PATCH', { status: 'closed' }), params(workTicket));
+    expect(closed.status).toBe(200);
+    expect(await summary(mixed)).toEqual({ hasTriage: false, hasOpen: false });
+    await grant(owner, work, 'mixed', 'guest');
+    expect((await ticketStatusSummary.GET(request(path, mixed))).status).toBe(403);
   });
 
   it('shares ticket discussions and scopes internal data and actions by project role', async () => {

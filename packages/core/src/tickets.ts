@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { projectAccess, projects, tasks, ticketComments, tickets, type TaskyardDb } from '@taskyard/db';
 import { TASK_PRIORITIES, TICKET_STATUSES, TICKET_TYPES, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
-import { and, asc, desc, eq, inArray, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import type { PersonRecord } from './people.js';
 import { getProjectRole, isProjectStaff, listProjectRoles } from './project-access.js';
 import { createTask, getTaskById } from './tasks.js';
@@ -77,6 +77,21 @@ export function listTicketProjects(db: TaskyardDb, personId: string): TicketProj
     .from(projectAccess).innerJoin(projects, eq(projects.id, projectAccess.projectId))
     .where(eq(projectAccess.personId, personId))
     .orderBy(asc(projects.name)).all();
+}
+
+export function getTicketStatusSummary(db: TaskyardDb, personId: string) {
+  const summary = db.select({
+    open: count(),
+    triage: sql<number>`count(*) filter (where ${tickets.status} = 'waiting_for_triage')`,
+  }).from(tickets)
+    .innerJoin(projectAccess, eq(tickets.projectId, projectAccess.projectId))
+    .where(and(
+      eq(projectAccess.personId, personId),
+      inArray(projectAccess.role, ['owner', 'member']),
+      ne(tickets.status, 'closed'),
+    )).get();
+
+  return { hasTriage: Boolean(summary?.triage), hasOpen: Boolean(summary?.open) };
 }
 
 export function listTickets(db: TaskyardDb, personId: string, projectId?: string) {

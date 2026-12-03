@@ -192,6 +192,18 @@ a:hover {
   background: var(--surface-elevated);
 }
 
+.header-nav a:has(> .ticket-status-indicators) {
+  position: relative;
+}
+
+.ticket-status-indicators {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .header-spacer {
   flex: 1;
 }
