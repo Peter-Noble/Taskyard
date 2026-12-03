@@ -5,11 +5,11 @@ import { runTaskCommand } from './task-cli.js';
 export function registerSearchCommands(program: Command): void {
   program
     .command('search')
-    .description('Search task and idea titles, briefs, comments, and decisions')
+    .description('Search tasks, ideas, and tickets')
     .argument('<query>', 'Words, prefix, or exact short id')
-    .option('--type <type>', 'Result type (task|idea|all)', 'task')
+    .option('--type <type>', 'Result type (task|idea|ticket|all)', 'task')
     .option('--project <id>', 'Project id (default: .taskyard/project.json)')
-    .option('--all-projects', 'Search tasks in every project')
+    .option('--all-projects', 'Search all accessible projects')
     .option('--collection <name-or-id>', 'Filter ideas by collection')
     .option('--limit <count>', 'Maximum results (1-100)', '20')
     .option('--pretty', 'Human-readable output instead of JSON')

@@ -3,23 +3,18 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { TICKET_STATUSES, TICKET_TYPES, type TaskPriority, type Ticket, type TicketDetail, type TicketProject, type TicketStatus } from '@taskyard/protocol';
+import { TICKET_STATUSES, TICKET_TYPES, type TaskPriority, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { useSessionPerson } from '@/components/providers';
+import { SearchDialog } from '@/components/search-dialog';
 import { TaskLabelCreateFields, TaskLabelPills, type TaskLabelValues } from '@/components/task-label-fields';
 import { TaskRailCardContent } from '@/components/task-rail-card';
+import { defaultTicketRailFilter, ticketPassesRailFilter, TicketRailFilterButton } from '@/components/ticket-rail-filter';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
+import { ticketStatuses } from '@/lib/ticket-labels';
 import { ticketsHref } from '@/lib/ticket-url';
-
-const statuses: Record<TicketStatus, { label: string; badge: string }> = {
-  waiting_for_triage: { label: 'Waiting for triage', badge: 'badge-task-review' },
-  waiting_for_info: { label: 'Waiting for info', badge: 'badge-task-waiting' },
-  in_progress: { label: 'In progress', badge: 'badge-task-progress' },
-  backlog: { label: 'Backlog', badge: 'badge-task-backlog' },
-  closed: { label: 'Closed', badge: 'badge-task-done' },
-};
 
 async function saveTicket(url: string, method: 'POST' | 'PATCH', input?: object) {
   const res = await fetch(url, {
@@ -36,11 +31,7 @@ export function TicketsClient({ projects }: { projects: TicketProject[] }) {
   const projectId = params.get('project');
   const ticketId = params.get('ticket');
   const project = projects.find((item) => item.id === projectId);
-  return (
-    <AppShell>
-      <TicketWorkspace key={projectId} projects={projects} project={project} ticketId={ticketId} />
-    </AppShell>
-  );
+  return <TicketWorkspace key={projectId} projects={projects} project={project} ticketId={ticketId} />;
 }
 
 function TicketWorkspace({ projects, project, ticketId }: {
@@ -49,16 +40,21 @@ function TicketWorkspace({ projects, project, ticketId }: {
   ticketId: string | null;
 }) {
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState(defaultTicketRailFilter);
   const { data, loading, error, refresh } = useJsonFetch<{ tickets: Ticket[] }>(
     '/api/tickets?project_id=' + encodeURIComponent(project?.id ?? ''),
     5000,
     Boolean(project),
   );
-  const firstTicketId = data?.tickets[0]?.id;
+  const visibleTickets = data?.tickets.filter((ticket) => ticketPassesRailFilter(ticket, filter)) ?? [];
+  const firstTicketId = visibleTickets[0]?.id;
   const emptyProject = Boolean(project && !error && data?.tickets.length === 0);
-  const selectionPrompt = project
-    ? 'Choose a ticket from the rail or submit a new one.'
-    : projects.length ? 'Choose a project with ticket access.' : 'You have no projects with ticket access yet.';
+  const noMatches = Boolean(!error && data?.tickets.length && !visibleTickets.length);
+  const selectionPrompt = noMatches
+    ? 'Adjust the filters to see more tickets.'
+    : project
+      ? 'Choose a ticket from the rail or submit a new one.'
+      : projects.length ? 'Choose a project with ticket access.' : 'You have no projects with ticket access yet.';
   useEffect(() => {
     if (!project || !firstTicketId || ticketId) return;
     const current = new URLSearchParams(window.location.search);
@@ -75,91 +71,110 @@ function TicketWorkspace({ projects, project, ticketId }: {
   }
 
   return (
-    <div className="discussion-workspace tickets-workspace">
-      <aside className="discussion-rail ticket-rail" aria-label="Project tickets">
-        <header className="panel-head task-rail-head discussion-rail-head">
-          <span className="task-rail-head-label">Tickets</span>
-          {projects.length ? (
-            <div className="task-rail-project-wrap">
-              <select
-                className="form-select task-rail-project"
-                aria-label="Project"
-                value={project?.id ?? ''}
-                onChange={(event) => selectTicket(event.target.value)}
-              >
-                {!project ? <option value="" disabled>Choose project</option> : null}
-                {projects.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-              </select>
-            </div>
-          ) : null}
-          <button type="button" className="btn btn-primary btn-rail-new" disabled={!project} onClick={() => setCreating(true)}>
-            New ticket
-          </button>
-        </header>
-        <div className="task-list-scroll">
-          {error ? <p className="empty-state" role="alert">Could not load tickets.</p> : loading ? (
-            <p className="empty-state">Loading tickets…</p>
-          ) : null}
-          {!error && project && data?.tickets.length ? (
-            <ul className="ticket-card-list">
-              {data.tickets.map((ticket) => (
-                <li key={ticket.id}>
-                  <Link
-                    href={ticketsHref(project.id, ticket.id)}
-                    prefetch={false}
-                    className={ticket.status === 'closed' ? 'task-item task-item-completed' : 'task-item'}
-                    aria-current={ticketId === ticket.id ? 'page' : undefined}
-                    onNavigate={(event) => {
-                      event.preventDefault();
-                      setCreating(false);
-                      selectTicket(project.id, ticket.id);
-                    }}
-                  >
-                    <TaskRailCardContent
-                      shortId={ticket.short_id}
-                      title={ticket.title}
-                      type={ticket.type}
-                      priority={ticket.priority}
-                      status={statuses[ticket.status].label}
-                      statusBadge={statuses[ticket.status].badge}
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      </aside>
-      <section className="stream-panel discussion-panel" aria-label="Ticket detail">
-        {creating && project ? (
-          <NewTicketForm
-            project={project}
-            onCreated={async (ticket) => {
-              setCreating(false);
-              const current = new URLSearchParams(window.location.search);
-              if (window.location.pathname === '/tickets' && current.get('project') === project.id) {
-                selectTicket(project.id, ticket.id);
-                await refresh();
-              }
-            }}
-            onCancel={() => setCreating(false)}
-          />
-        ) : project && ticketId && !loading && !emptyProject ? (
-          <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
-        ) : (
-          <>
-            <TicketHeader title={loading ? 'Loading tickets…' : emptyProject ? 'No tickets yet' : 'Select a ticket'} />
-            <div className="stream-body">
-              {!loading ? (
-                <p className="empty-state discussion-empty">
-                  {emptyProject ? 'Use New ticket to submit the first ticket.' : selectionPrompt}
-                </p>
-              ) : null}
-            </div>
-          </>
-        )}
-      </section>
-    </div>
+    <AppShell
+      actions={(
+        <SearchDialog
+          entity="ticket"
+          scopeId={project?.id ?? null}
+          scopeLabel={project?.name ?? 'All projects'}
+          disabled={projects.length === 0}
+          onSelect={(result) => {
+            if (result.type !== 'ticket') return;
+            if (!visibleTickets.some(({ id }) => id === result.id)) setFilter(defaultTicketRailFilter());
+            setCreating(false);
+            selectTicket(result.project_id, result.id);
+          }}
+        />
+      )}
+    >
+      <div className="discussion-workspace tickets-workspace">
+        <aside className="discussion-rail ticket-rail" aria-label="Project tickets">
+          <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
+            <span className="task-rail-head-label">Tickets</span>
+            {projects.length ? (
+              <div className="task-rail-project-wrap">
+                <select
+                  className="form-select task-rail-project"
+                  aria-label="Project"
+                  value={project?.id ?? ''}
+                  onChange={(event) => selectTicket(event.target.value)}
+                >
+                  {!project ? <option value="" disabled>Choose project</option> : null}
+                  {projects.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+            ) : null}
+            {project ? <TicketRailFilterButton value={filter} onChange={setFilter} /> : null}
+            <button type="button" className="btn btn-primary btn-rail-new" disabled={!project} onClick={() => setCreating(true)}>
+              New ticket
+            </button>
+          </header>
+          <div className="task-list-scroll">
+            {error ? <p className="empty-state" role="alert">Could not load tickets.</p> : loading ? (
+              <p className="empty-state">Loading tickets…</p>
+            ) : null}
+            {noMatches ? <p className="empty-state" role="status">No tickets match these filters.</p> : null}
+            {!error && project && visibleTickets.length ? (
+              <ul className="ticket-card-list">
+                {visibleTickets.map((ticket) => (
+                  <li key={ticket.id}>
+                    <Link
+                      href={ticketsHref(project.id, ticket.id)}
+                      prefetch={false}
+                      className={ticket.status === 'closed' ? 'task-item task-item-completed' : 'task-item'}
+                      aria-current={ticketId === ticket.id ? 'page' : undefined}
+                      onNavigate={(event) => {
+                        event.preventDefault();
+                        setCreating(false);
+                        selectTicket(project.id, ticket.id);
+                      }}
+                    >
+                      <TaskRailCardContent
+                        shortId={ticket.short_id}
+                        title={ticket.title}
+                        type={ticket.type}
+                        priority={ticket.priority}
+                        status={ticketStatuses[ticket.status].label}
+                        statusBadge={ticketStatuses[ticket.status].badge}
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </aside>
+        <section className="stream-panel discussion-panel" aria-label="Ticket detail">
+          {creating && project ? (
+            <NewTicketForm
+              project={project}
+              onCreated={async (ticket) => {
+                setCreating(false);
+                const current = new URLSearchParams(window.location.search);
+                if (window.location.pathname === '/tickets' && current.get('project') === project.id) {
+                  selectTicket(project.id, ticket.id);
+                  await refresh();
+                }
+              }}
+              onCancel={() => setCreating(false)}
+            />
+          ) : project && ticketId && !loading && !emptyProject ? (
+            <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
+          ) : (
+            <>
+              <TicketHeader title={loading ? 'Loading tickets…' : emptyProject ? 'No tickets yet' : 'Select a ticket'} />
+              <div className="stream-body">
+                {!loading ? (
+                  <p className="empty-state discussion-empty">
+                    {emptyProject ? 'Use New ticket to submit the first ticket.' : selectionPrompt}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </AppShell>
   );
 }
 
@@ -285,7 +300,7 @@ function TicketPanel({ id, project, onChanged }: {
   }
 
   const canTriage = project.role !== 'guest';
-  const status = statuses[ticket.status];
+  const status = ticketStatuses[ticket.status];
   const taskHref = ticket.task && `/dashboard?task=${encodeURIComponent(ticket.task.short_id)}`;
 
   return (
@@ -314,7 +329,7 @@ function TicketPanel({ id, project, onChanged }: {
               Details
             </button>
             <select className={`badge ${status.badge} task-view-status-badge`} aria-label="Status" value={ticket.status} disabled={pending} onChange={(event) => void change('', 'PATCH', { status: event.target.value })}>
-              {TICKET_STATUSES.map((value) => <option key={value} value={value}>{statuses[value].label}</option>)}
+              {TICKET_STATUSES.map((value) => <option key={value} value={value}>{ticketStatuses[value].label}</option>)}
             </select>
           </>
         ) : <span className={`badge ${status.badge}`}>{status.label}</span>}

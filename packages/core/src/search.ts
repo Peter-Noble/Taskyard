@@ -4,9 +4,11 @@ import type {
   SearchType,
   TaskStatus,
   IdeaStatus,
+  TicketStatus,
 } from '@taskyard/protocol';
 import type { TaskyardDb } from '@taskyard/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { getProjectRole, isProjectStaff, staffProjectIds } from './project-access.js';
 
 export class SearchError extends Error {
   readonly statusCode: number;
@@ -20,12 +22,11 @@ export class SearchError extends Error {
 
 export type SearchOptions = {
   query: string;
+  personId: string;
   type?: SearchType;
   projectId?: string;
-  projectIds?: string[];
   allProjects?: boolean;
   collectionId?: string;
-  personId?: string;
   limit?: number;
 };
 
@@ -88,21 +89,11 @@ function taskSearch(
   db: TaskyardDb,
   query: string,
   matchQuery: string,
+  personId: string,
   projectId: string | undefined,
-  allProjects: boolean,
   limit: number,
-  projectIds?: string[],
 ): RankedResult[] {
-  if (!allProjects && !projectId) {
-    throw new SearchError('project_id is required for task search unless all_projects is set');
-  }
-  const projectScope: SQL = allProjects
-    ? sql.empty()
-    : sql`AND tasks.project_id = ${projectId}`;
-  if (projectIds?.length === 0) return [];
-  const accessScope = projectIds
-    ? sql`AND tasks.project_id IN (${sql.join(projectIds.map((id) => sql`${id}`), sql`, `)})`
-    : sql.empty();
+  const projectScope = projectId ? sql`AND tasks.project_id = ${projectId}` : sql.empty();
   const rows = db.all<RawSearchRow>(sql`
     SELECT
       tasks.id,
@@ -119,9 +110,11 @@ function taskSearch(
     FROM task_search
     INNER JOIN tasks ON tasks.id = task_search.task_id
     INNER JOIN projects ON projects.id = tasks.project_id
+    INNER JOIN project_access ON project_access.project_id = tasks.project_id
+      AND project_access.person_id = ${personId}
+      AND project_access.role IN ('owner', 'member')
     WHERE task_search MATCH ${matchQuery}
     ${projectScope}
-    ${accessScope}
     ORDER BY exact DESC, rank ASC, tasks.updated_at DESC
     LIMIT ${limit}
   `);
@@ -208,35 +201,100 @@ function ideaSearch(
   }));
 }
 
+function ticketSearch(
+  db: TaskyardDb,
+  query: string,
+  matchQuery: string,
+  personId: string,
+  projectId: string | undefined,
+  limit: number,
+): RankedResult[] {
+  const projectScope = projectId ? sql`AND tickets.project_id = ${projectId}` : sql.empty();
+  const rows = db.all<RawSearchRow>(sql`
+    SELECT
+      tickets.id,
+      ticket_search.short_id,
+      tickets.title,
+      tickets.status,
+      tickets.project_id,
+      projects.name AS project_name,
+      tickets.updated_at,
+      snippet(ticket_search, -1, char(1), char(2), ' … ', 24) AS snippet,
+      CASE WHEN upper(ticket_search.short_id) = upper(${query}) THEN 1 ELSE 0 END AS exact,
+      bm25(ticket_search, 10.0, 6.0, 2.0, 1.0) AS rank
+    FROM ticket_search
+    INNER JOIN tickets ON tickets.id = ticket_search.ticket_id
+    INNER JOIN projects ON projects.id = tickets.project_id
+    INNER JOIN project_access ON project_access.project_id = tickets.project_id
+      AND project_access.person_id = ${personId}
+    WHERE ticket_search MATCH ${matchQuery}
+    ${projectScope}
+    ORDER BY exact DESC, rank ASC, tickets.updated_at DESC
+    LIMIT ${limit}
+  `);
+  return rows.map((row) => ({
+    exact: row.exact,
+    rank: row.rank,
+    result: {
+      type: 'ticket',
+      id: row.id,
+      short_id: row.short_id,
+      title: row.title,
+      status: row.status as TicketStatus,
+      project_id: row.project_id!,
+      project_name: row.project_name!,
+      updated_at: isoTimestamp(row.updated_at),
+      snippet: snippetParts(row.snippet),
+    },
+  }));
+}
+
 export function search(db: TaskyardDb, options: SearchOptions): SearchResponse {
+  const { personId, projectId, allProjects, collectionId } = options;
+  const type = options.type ?? 'task';
+  if (!personId) throw new SearchError('Sign in required.', 401);
   const query = options.query.trim();
   if (!query) return { results: [] };
   if (query.length > 200) throw new SearchError('Search query must be 200 characters or fewer');
-  if (options.allProjects && options.projectId) {
+  if (allProjects && projectId) {
     throw new SearchError('project_id and all_projects cannot be used together');
   }
-  const type = options.type ?? 'task';
-  if (type === 'task' && options.collectionId) {
+  if ((type === 'task' || type === 'ticket') && collectionId) {
     throw new SearchError('collection_id is only valid for idea search');
   }
-  if (type === 'idea' && (options.projectId || options.allProjects)) {
-    throw new SearchError('Project scope is only valid for task search');
+  if (type === 'idea' && (projectId || allProjects)) {
+    throw new SearchError('Project scope is only valid for task search, ticket search, or combined search');
   }
-  if ((type === 'idea' || type === 'all') && !options.personId) {
-    throw new SearchError('personId is required for idea search', 401);
+  if (type !== 'idea' && !allProjects && !projectId) {
+    throw new SearchError('project_id is required for project search unless all_projects is set');
+  }
+  const canSearchInternal = type !== 'ticket' && staffProjectIds(db, personId).length > 0;
+  if ((type === 'task' || type === 'idea') && !canSearchInternal) {
+    throw new SearchError('Internal project access is required.', 403);
+  }
+  if (projectId) {
+    const role = getProjectRole(db, personId, projectId);
+    if (!role || (type === 'task' && !isProjectStaff(role))) {
+      throw new SearchError('Project not found', 404);
+    }
   }
   const matchQuery = searchQueryForFts(query);
   if (!matchQuery) return { results: [] };
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 20)));
   const results: RankedResult[] = [];
-  if (type === 'task' || type === 'all') {
+  if (canSearchInternal && (type === 'task' || type === 'all')) {
     results.push(
-      ...taskSearch(db, query, matchQuery, options.projectId, Boolean(options.allProjects), limit, options.projectIds),
+      ...taskSearch(db, query, matchQuery, personId, projectId, limit),
     );
   }
-  if (type === 'idea' || type === 'all') {
+  if (canSearchInternal && (type === 'idea' || type === 'all')) {
     results.push(
-      ...ideaSearch(db, query, matchQuery, options.personId!, options.collectionId, limit),
+      ...ideaSearch(db, query, matchQuery, personId, collectionId, limit),
+    );
+  }
+  if (type === 'ticket' || type === 'all') {
+    results.push(
+      ...ticketSearch(db, query, matchQuery, personId, projectId, limit),
     );
   }
   return {

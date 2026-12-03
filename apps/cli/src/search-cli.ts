@@ -21,10 +21,10 @@ export async function cmdSearch(
   pretty: boolean,
 ): Promise<void> {
   const type = (opts.type ?? 'task') as SearchType;
-  if (!['task', 'idea', 'all'].includes(type)) {
+  if (!['task', 'idea', 'ticket', 'all'].includes(type)) {
     throw new TaskCliError(1, {
       error: `Invalid search type: ${opts.type}`,
-      hint: 'Expected one of: task, idea, all.',
+      hint: 'Expected one of: task, idea, ticket, all.',
     });
   }
   const limit = Number(opts.limit ?? '20');
@@ -34,15 +34,15 @@ export async function cmdSearch(
   if (opts.project && opts.allProjects) {
     throw new TaskCliError(1, { error: '--project and --all-projects cannot be used together' });
   }
-  if (type === 'task' && opts.collection) {
+  if ((type === 'task' || type === 'ticket') && opts.collection) {
     throw new TaskCliError(1, { error: '--collection requires --type idea or --type all' });
   }
   if (type === 'idea' && (opts.project || opts.allProjects)) {
-    throw new TaskCliError(1, { error: 'Project scope is only valid for task search' });
+    throw new TaskCliError(1, { error: 'Project scope is only valid for task search, ticket search, or combined search' });
   }
 
   const params = new URLSearchParams({ q: query, type, limit: String(limit) });
-  if (type === 'task' || type === 'all') {
+  if (type !== 'idea') {
     if (opts.allProjects) params.set('all_projects', '1');
     else params.set('project_id', requireProjectId(opts.project));
   }
@@ -61,7 +61,7 @@ export async function cmdSearch(
     return;
   }
   const output = data.results.map((result) => {
-    const scope = result.type === 'task' ? `\t${result.project_name}` : '';
+    const scope = result.type === 'idea' ? '' : `\t${result.project_name}`;
     const snippet = result.snippet.map((part) => part.text).join('');
     return `${result.short_id}\t${result.type}\t${result.status}${scope}\t${result.title}\n  ${snippet}`;
   });

@@ -1,12 +1,12 @@
 import type { SearchType } from '@taskyard/protocol';
 import { getDb, search, SearchError } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { requireFullSession } from '@/lib/people-api';
+import { requireSignedInSession } from '@/lib/people-api';
 
-const SEARCH_TYPES: SearchType[] = ['task', 'idea', 'all'];
+const SEARCH_TYPES: SearchType[] = ['task', 'idea', 'ticket', 'all'];
 
 export async function GET(req: Request) {
-  const gate = requireFullSession(req);
+  const gate = requireSignedInSession(req);
   if (!gate.ok) return gate.response;
   const params = new URL(req.url).searchParams;
   const query = params.get('q')?.trim() ?? '';
@@ -23,19 +23,6 @@ export async function GET(req: Request) {
   const projectId = params.get('project_id')?.trim() || undefined;
   const allProjects = params.get('all_projects') === '1';
   const collectionId = params.get('collection_id')?.trim() || undefined;
-  if (projectId && allProjects) {
-    return jsonError('project_id and all_projects cannot be used together');
-  }
-  if ((type === 'task' || type === 'all') && !projectId && !allProjects) {
-    return jsonError('project_id is required unless all_projects=1');
-  }
-  if (type === 'task' && collectionId) {
-    return jsonError('collection_id is only valid for idea search');
-  }
-  if (type === 'idea' && (projectId || allProjects)) {
-    return jsonError('Project scope is only valid for task search');
-  }
-  if (projectId && !gate.projectIds.includes(projectId)) return jsonError('Project not found', 404);
 
   try {
     return jsonOk(
@@ -43,7 +30,6 @@ export async function GET(req: Request) {
         query,
         type,
         projectId,
-        projectIds: gate.projectIds,
         allProjects,
         collectionId,
         personId: gate.person.id,
@@ -52,6 +38,6 @@ export async function GET(req: Request) {
     );
   } catch (err) {
     if (err instanceof SearchError) return jsonError(err.message, err.statusCode);
-    return jsonError(err instanceof Error ? err.message : 'Search failed', 500);
+    return jsonError('Search failed', 500);
   }
 }

@@ -1,4 +1,4 @@
-import { createSession, createTask, getDb, getProjectRole, getTaskById, personFromToken, pollCliLogin, startCliLogin } from '@taskyard/core';
+import { createIdea, createSession, createTask, getDb, getProjectRole, getTaskById, personFromToken, pollCliLogin, startCliLogin } from '@taskyard/core';
 import { people, threads } from '@taskyard/db';
 import { createTestDb, type TestDbContext } from '@taskyard/test-utils';
 import { NextRequest } from 'next/server';
@@ -134,6 +134,59 @@ describe('ticket and project access', () => {
     expect((await ticketStatusSummary.GET(request(path, mixed))).status).toBe(403);
   });
 
+  it('matches ticket IDs and discussion text within the signed-in person’s current access', async () => {
+    const owner = account('owner', new Date(1_000));
+    const guest = account('guest');
+    const mixed = account('mixed');
+    const reports = await addProject(owner, 'Reports');
+    const work = await addProject(owner, 'Work');
+    const privateProject = await addProject(owner, 'Private');
+    await grant(owner, reports, 'guest', 'guest');
+    await grant(owner, reports, 'mixed', 'guest');
+    await grant(owner, work, 'mixed', 'member');
+
+    const sharedId = await report(owner, reports, 'Shared report');
+    const workId = await report(owner, work, 'Work hummingbird');
+    await report(owner, privateProject, 'Private hummingbird');
+    const sharedTicket = (await (await ticket.GET(request('/api/tickets/id', guest), params(sharedId))).json()).ticket;
+    const discussion = await comments.POST(request('/api/tickets/id/comments', owner, 'POST', {
+      text: 'A hummingbird appeared.',
+    }), params(sharedId));
+    expect(discussion.status).toBe(201);
+    const workTask = createTask(context.db, { project_id: work, title: 'Internal work hummingbird' });
+    createTask(context.db, { project_id: reports, title: 'Internal reports hummingbird' });
+    createIdea(context.db, 'owner', { title: 'Private owner hummingbird' });
+    const mixedIdea = createIdea(context.db, 'mixed', { title: 'Private member hummingbird' });
+
+    const urls = '/api/search?q=hummingbird&all_projects=1';
+    const guestSearch = request(`${urls}&type=ticket`, guest);
+    expect(middleware(guestSearch).headers.get('x-middleware-next')).toBe('1');
+    expect((await (await search.GET(guestSearch)).json()).results).toEqual([
+      expect.objectContaining({
+        id: sharedId, type: 'ticket', project_id: reports, project_name: 'Reports',
+        snippet: expect.arrayContaining([{ text: 'hummingbird', match: true }]),
+      }),
+    ]);
+    expect((await search.GET(request(urls, guest))).status).toBe(403);
+    expect((await search.GET(request('/api/search?q=hummingbird&type=idea', guest))).status).toBe(403);
+    expect((await (await search.GET(request(`${urls}&type=all`, guest))).json()).results.map((entry: { id: string }) => entry.id))
+      .toEqual([sharedId]);
+    const mixedResults = (await (await search.GET(request(`${urls}&type=all`, mixed))).json()).results;
+    expect(new Set(mixedResults.map((entry: { id: string }) => entry.id)))
+      .toEqual(new Set([sharedId, workId, workTask.id, mixedIdea.id]));
+    expect((await search.GET(request(`/api/search?q=hummingbird&type=ticket&project_id=${privateProject}`, mixed))).status).toBe(404);
+    expect((await search.GET(request(`/api/search?q=hummingbird&project_id=${reports}`, mixed))).status).toBe(404);
+
+    const cliToken = createSession(context.db, 'guest', { kind: 'cli', mustChangePassword: false }).token;
+    const cliSearch = new NextRequest(`http://localhost/api/search?q=${sharedTicket.short_id.toLowerCase()}&type=ticket&project_id=${reports}`, {
+      headers: { Authorization: `Bearer ${cliToken}` },
+    });
+    expect(middleware(cliSearch).headers.get('x-middleware-next')).toBe('1');
+    expect((await (await search.GET(cliSearch)).json()).results[0]).toMatchObject({ id: sharedId });
+    await grant(owner, reports, 'guest', null);
+    expect((await (await search.GET(guestSearch)).json()).results).toEqual([]);
+  });
+
   it('shares ticket discussions and scopes internal data and actions by project role', async () => {
     const owner = account('owner', new Date(1_000));
     const guest = account('guest');
@@ -223,7 +276,7 @@ describe('ticket and project access', () => {
       task_id: createdTicket.task.short_id, status: 'backlog',
     }), params(anotherReport));
     expect((await link.json()).ticket).toMatchObject({ status: 'backlog', task: createdTicket.task });
-    for (const status of ['waiting_for_info', 'in_progress']) {
+    for (const status of ['waiting_for_info', 'ready', 'in_progress']) {
       const updated = await ticket.PATCH(request('/api/tickets/id', owner, 'PATCH', { status }), params(anotherReport));
       expect(updated.status).toBe(200);
       expect((await updated.json()).ticket).toMatchObject({ status, task: createdTicket.task });

@@ -40,6 +40,12 @@ describe('full-text search', () => {
   it('finds task text, ranks exact ids, respects project scope, and follows edits', () => {
     const project = createProject(context.db, { name: 'Taskyard' });
     const otherProject = createProject(context.db, { name: 'Elsewhere' });
+    context.db.insert(projectAccess).values([
+      { projectId: project.id, personId: 'owner', role: 'owner' },
+      { projectId: otherProject.id, personId: 'owner', role: 'member' },
+    ]).run();
+    const find = (options: Omit<Parameters<typeof search>[1], 'personId'>) =>
+      search(context.db, { ...options, personId: 'owner' });
     const task = createTask(context.db, {
       project_id: project.id,
       title: 'App wide search',
@@ -52,30 +58,30 @@ describe('full-text search', () => {
     });
     createTask(context.db, { project_id: otherProject.id, title: 'quixotic elsewhere' });
 
-    expect(search(context.db, {
+    expect(find({
       query: 'quix',
       projectId: project.id,
     }).results.map((result) => result.id)).toEqual([task.id]);
-    expect(search(context.db, {
+    expect(find({
       query: 'zebrafish',
       projectId: project.id,
     }).results[0]?.snippet.some((part) => part.match && /zebrafish/i.test(part.text))).toBe(true);
-    expect(search(context.db, {
+    expect(find({
       query: 'synchronous',
       projectId: project.id,
     }).results).toHaveLength(1);
-    expect(search(context.db, {
+    expect(find({
       query: 'quixotic',
       allProjects: true,
     }).results).toHaveLength(2);
-    expect(search(context.db, {
+    expect(find({
       query: task.short_id,
       allProjects: true,
     }).results[0]).toMatchObject({ id: task.id, type: 'task', updated_at: task.updated_at });
 
     updateTask(context.db, task.id, { description: 'Replacement brief', status: 'completed' });
-    expect(search(context.db, { query: 'quixotic', projectId: project.id }).results).toHaveLength(0);
-    expect(search(context.db, { query: 'replacement', projectId: project.id }).results[0]).toMatchObject({
+    expect(find({ query: 'quixotic', projectId: project.id }).results).toHaveLength(0);
+    expect(find({ query: 'replacement', projectId: project.id }).results[0]).toMatchObject({
       status: 'completed',
     });
 
@@ -83,13 +89,16 @@ describe('full-text search', () => {
       .set({ payload: JSON.stringify({ text: 'Updated comment vocabulary' }) })
       .where(eq(taskActivity.taskId, task.id))
       .run();
-    expect(search(context.db, { query: 'zebrafish', projectId: project.id }).results).toHaveLength(0);
-    expect(search(context.db, { query: 'vocabulary', projectId: project.id }).results).toHaveLength(1);
+    expect(find({ query: 'zebrafish', projectId: project.id }).results).toHaveLength(0);
+    expect(find({ query: 'vocabulary', projectId: project.id }).results).toHaveLength(1);
   });
 
   it('searches readable ideas by collection and includes archived and promoted ideas', () => {
     const existingProject = createProject(context.db, { name: 'Existing project' });
-    context.db.insert(projectAccess).values({ projectId: existingProject.id, personId: 'owner', role: 'owner' }).run();
+    context.db.insert(projectAccess).values([
+      { projectId: existingProject.id, personId: 'owner', role: 'owner' },
+      { projectId: existingProject.id, personId: 'other', role: 'member' },
+    ]).run();
     const collection = createCollection(context.db, 'owner', 'Work');
     const otherCollection = createCollection(context.db, 'owner', 'Personal');
     const idea = createIdea(context.db, 'owner', {
@@ -142,6 +151,7 @@ describe('full-text search', () => {
 
   it('ranks active tasks first unless a closed task is a substantially stronger match', () => {
     const project = createProject(context.db, { name: 'Taskyard' });
+    context.db.insert(projectAccess).values({ projectId: project.id, personId: 'owner', role: 'owner' }).run();
     const active = createTask(context.db, {
       project_id: project.id,
       title: 'Equal ranking vocabulary',
@@ -160,6 +170,7 @@ describe('full-text search', () => {
     const equalMatches = search(context.db, {
       query: 'ranking vocabulary',
       projectId: project.id,
+      personId: 'owner',
     }).results;
     expect(equalMatches[0]?.id).toBe(active.id);
     expect(new Set(equalMatches.map((result) => result.id))).toEqual(
@@ -180,11 +191,13 @@ describe('full-text search', () => {
     expect(search(context.db, {
       query: 'exceptional relevance',
       projectId: project.id,
+      personId: 'owner',
     }).results[0]?.id).toBe(strongerCompleted.id);
   });
 
   it('combines tasks and ideas and handles query and scope boundaries', () => {
     const project = createProject(context.db, { name: 'Taskyard' });
+    context.db.insert(projectAccess).values({ projectId: project.id, personId: 'owner', role: 'owner' }).run();
     const task = createTask(context.db, {
       project_id: project.id,
       title: 'Shared neologism',
@@ -201,9 +214,9 @@ describe('full-text search', () => {
       personId: 'owner',
     }).results;
     expect(new Set(combined.map((result) => result.id))).toEqual(new Set([task.id, idea.id]));
-    expect(search(context.db, { query: '---', projectId: project.id }).results).toEqual([]);
+    expect(search(context.db, { query: '---', projectId: project.id, personId: 'owner' }).results).toEqual([]);
     expect(searchQueryForFts('App-wide search')).toBe('"App"* "wide"* "search"*');
-    expect(() => search(context.db, { query: 'task' })).toThrow(SearchError);
+    expect(() => search(context.db, { query: 'task', personId: 'owner' })).toThrow(SearchError);
     expect(() => search(context.db, {
       query: 'idea',
       type: 'idea',

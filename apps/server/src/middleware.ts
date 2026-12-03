@@ -33,7 +33,7 @@ export function middleware(req: NextRequest): NextResponse {
   } else if (route === 'POST /api/projects') {
     const gate = requireSignedInSession(req);
     response = gate.ok ? NextResponse.next() : gate.response;
-  } else if (pathname === '/api/tickets' || pathname.startsWith('/api/tickets/')
+  } else if (pathname === '/api/tickets' || pathname.startsWith('/api/tickets/') || route === 'GET /api/search'
     || route === 'PATCH /api/auth/profile' || route === 'POST /api/auth/cli/approve'
     || (req.method === 'DELETE' && /^\/api\/auth\/cli\/sessions\/[^/]+$/.test(pathname))) {
     const gate = requireSignedInSession(req);

@@ -194,7 +194,7 @@ export const tickets = sqliteTable(
     type: text('type', { enum: ['feature', 'bug', 'documentation'] }).notNull(),
     priority: text('priority', { enum: ['low', 'medium', 'high', 'critical'] }),
     status: text('status', {
-      enum: ['waiting_for_triage', 'waiting_for_info', 'in_progress', 'backlog', 'closed'],
+      enum: ['waiting_for_triage', 'waiting_for_info', 'ready', 'in_progress', 'backlog', 'closed'],
     }).notNull().default('waiting_for_triage'),
     taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),

@@ -1,4 +1,5 @@
 import type { AgentEvent, MachineStatus, ThreadState } from './events.js';
+import type { TicketStatus } from './tickets.js';
 import type { MachineSpecs } from './websocket.js';
 
 export type ProjectTaskCounts = {
@@ -228,7 +229,7 @@ export type AddTaskCommentRequest = {
   actor?: string;
 };
 
-export type SearchType = 'task' | 'idea' | 'all';
+export type SearchType = 'task' | 'idea' | 'ticket' | 'all';
 export type SearchResultType = Exclude<SearchType, 'all'>;
 
 export type SearchSnippetPart = {
@@ -259,7 +260,19 @@ export type IdeaSearchResult = {
   snippet: SearchSnippetPart[];
 };
 
-export type SearchResult = TaskSearchResult | IdeaSearchResult;
+export type TicketSearchResult = {
+  type: 'ticket';
+  id: string;
+  short_id: string;
+  title: string;
+  status: TicketStatus;
+  project_id: string;
+  project_name: string;
+  updated_at: string;
+  snippet: SearchSnippetPart[];
+};
+
+export type SearchResult = TaskSearchResult | IdeaSearchResult | TicketSearchResult;
 export type SearchResponse = { results: SearchResult[] };
 
 export type IdeaStatus = 'active' | 'archived' | 'promoted';

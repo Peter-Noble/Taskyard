@@ -457,6 +457,23 @@ function ideaDocumentSelect(where) {
   `;
 }
 
+function ticketDocumentSelect(where) {
+  return `
+    SELECT
+      'TKT-' || tickets.number,
+      tickets.title,
+      tickets.description,
+      COALESCE((
+        SELECT group_concat(comment.text, ' ')
+        FROM ticket_comments AS comment
+        WHERE comment.ticket_id = tickets.id
+      ), ''),
+      tickets.id
+    FROM tickets
+    WHERE ${where}
+  `;
+}
+
 function refreshTaskSearch(id) {
   return `
     DELETE FROM task_search WHERE task_id = ${id};
@@ -470,6 +487,14 @@ function refreshIdeaSearch(id) {
     DELETE FROM idea_search WHERE idea_id = ${id};
     INSERT INTO idea_search (short_id, title, brief, comments, idea_id)
     ${ideaDocumentSelect(`ideas.id = ${id}`)};
+  `;
+}
+
+function refreshTicketSearch(id) {
+  return `
+    DELETE FROM ticket_search WHERE ticket_id = ${id};
+    INSERT INTO ticket_search (short_id, title, description, comments, ticket_id)
+    ${ticketDocumentSelect(`tickets.id = ${id}`)};
   `;
 }
 
@@ -566,6 +591,46 @@ db.exec(`
     ${refreshIdeaSearch('old.idea_id')}
   END;
 `);
+
+db.transaction(() => {
+  if (!hasTable('ticket_search')) {
+    db.exec(`
+      CREATE VIRTUAL TABLE ticket_search USING fts5(
+        short_id,
+        title,
+        description,
+        comments,
+        ticket_id UNINDEXED,
+        tokenize = 'unicode61 remove_diacritics 2'
+      );
+      INSERT INTO ticket_search (short_id, title, description, comments, ticket_id)
+      ${ticketDocumentSelect('1 = 1')};
+    `);
+  }
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS ticket_search_ticket_insert AFTER INSERT ON tickets BEGIN
+      ${refreshTicketSearch('new.id')}
+    END;
+    CREATE TRIGGER IF NOT EXISTS ticket_search_ticket_update
+    AFTER UPDATE OF number, title, description ON tickets BEGIN
+      ${refreshTicketSearch('new.id')}
+    END;
+    CREATE TRIGGER IF NOT EXISTS ticket_search_ticket_delete AFTER DELETE ON tickets BEGIN
+      DELETE FROM ticket_search WHERE ticket_id = old.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS ticket_search_comment_insert AFTER INSERT ON ticket_comments BEGIN
+      ${refreshTicketSearch('new.ticket_id')}
+    END;
+    CREATE TRIGGER IF NOT EXISTS ticket_search_comment_update
+    AFTER UPDATE OF ticket_id, text ON ticket_comments BEGIN
+      ${refreshTicketSearch('old.ticket_id')}
+      ${refreshTicketSearch('new.ticket_id')}
+    END;
+    CREATE TRIGGER IF NOT EXISTS ticket_search_comment_delete AFTER DELETE ON ticket_comments BEGIN
+      ${refreshTicketSearch('old.ticket_id')}
+    END;
+  `);
+}).immediate();
 
 console.log('migrate-mvp OK:', dbPath);
 db.close();

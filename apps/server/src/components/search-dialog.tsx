@@ -1,24 +1,45 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SearchResponse, SearchResult } from '@taskyard/protocol';
+import type { SearchResponse, SearchResult, SearchResultType } from '@taskyard/protocol';
+import { ticketStatuses } from '@/lib/ticket-labels';
 
-const STATUS_BADGES: Record<SearchResult['status'], { className: string; label: string }> = {
-  backlog: { className: 'badge-task-backlog', label: 'Backlog' },
-  ready: { className: 'badge-task-ready', label: 'Ready for agent' },
-  in_progress: { className: 'badge-task-progress', label: 'In progress' },
-  review: { className: 'badge-task-review', label: 'Ready to review' },
-  merge: { className: 'badge-task-merge', label: 'Ready to merge' },
-  waiting: { className: 'badge-task-waiting', label: 'Waiting for user' },
-  completed: { className: 'badge-task-done', label: 'Completed' },
-  cancelled: { className: 'badge-task-backlog', label: 'Cancelled' },
-  active: { className: 'badge-task-ready', label: 'Active' },
-  archived: { className: 'badge-task-backlog', label: 'Archived' },
-  promoted: { className: 'badge-task-done', label: 'Promoted' },
+type InternalSearchStatus = Exclude<SearchResult, { type: 'ticket' }>['status'];
+
+const STATUS_BADGES: Record<InternalSearchStatus, { badge: string; label: string }> = {
+  backlog: { badge: 'badge-task-backlog', label: 'Backlog' },
+  ready: { badge: 'badge-task-ready', label: 'Ready for agent' },
+  in_progress: { badge: 'badge-task-progress', label: 'In progress' },
+  review: { badge: 'badge-task-review', label: 'Ready to review' },
+  merge: { badge: 'badge-task-merge', label: 'Ready to merge' },
+  waiting: { badge: 'badge-task-waiting', label: 'Waiting for user' },
+  completed: { badge: 'badge-task-done', label: 'Completed' },
+  cancelled: { badge: 'badge-task-backlog', label: 'Cancelled' },
+  active: { badge: 'badge-task-ready', label: 'Active' },
+  archived: { badge: 'badge-task-backlog', label: 'Archived' },
+  promoted: { badge: 'badge-task-done', label: 'Promoted' },
 };
 
+const SEARCH_COPY = {
+  task: {
+    heading: 'Task search',
+    placeholder: 'Search titles, briefs, comments, decisions…',
+    includes: 'Results include completed tasks.',
+  },
+  idea: {
+    heading: 'Idea search',
+    placeholder: 'Search titles, briefs, and comments…',
+    includes: 'Results include archived ideas.',
+  },
+  ticket: {
+    heading: 'Ticket search',
+    placeholder: 'Search titles, descriptions, and comments…',
+    includes: 'Results include closed tickets.',
+  },
+} satisfies Record<SearchResultType, { heading: string; placeholder: string; includes: string }>;
+
 type SearchDialogProps = {
-  entity: 'task' | 'idea';
+  entity: SearchResultType;
   scopeId: string | null;
   scopeLabel: string;
   disabled?: boolean;
@@ -45,9 +66,10 @@ export function SearchDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activeResultRef = useRef<HTMLButtonElement>(null);
-  const entityLabel = entity === 'task' ? 'tasks' : 'ideas';
-  const narrowScopeLabel = entity === 'task' ? 'This project' : 'This collection';
-  const allScopeLabel = entity === 'task' ? 'All projects' : 'All collections';
+  const entityLabel = `${entity}s`;
+  const copy = SEARCH_COPY[entity];
+  const narrowScopeLabel = entity === 'idea' ? 'This collection' : 'This project';
+  const allScopeLabel = entity === 'idea' ? 'All collections' : 'All projects';
 
   const openSearch = useCallback(() => {
     if (disabled) return;
@@ -92,7 +114,7 @@ export function SearchDialog({
       setLoading(true);
       setError(null);
       const params = new URLSearchParams({ q: query.trim(), type: entity, limit: '20' });
-      if (entity === 'task') {
+      if (entity !== 'idea') {
         if (searchAll || !scopeId) params.set('all_projects', '1');
         else params.set('project_id', scopeId);
       } else if (!searchAll && scopeId) {
@@ -103,6 +125,7 @@ export function SearchDialog({
           signal: controller.signal,
         });
         const data = (await res.json()) as SearchResponse & { error?: string };
+        if (controller.signal.aborted) return;
         if (!res.ok) throw new Error(data.error || `Search failed (${res.status})`);
         setResults(data.results);
         setActiveIndex(0);
@@ -174,7 +197,7 @@ export function SearchDialog({
           >
             <header className="search-head">
               <div className="search-heading">
-                <span className="search-eyebrow">{entity === 'task' ? 'Task search' : 'Idea search'}</span>
+                <span className="search-eyebrow">{copy.heading}</span>
                 <span className="search-scope-name">{searchAll || !scopeId ? allScopeLabel : scopeLabel}</span>
               </div>
               <div className="search-input-row">
@@ -187,9 +210,7 @@ export function SearchDialog({
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   onKeyDown={handleInputKey}
-                  placeholder={entity === 'task'
-                    ? 'Search titles, briefs, comments, decisions…'
-                    : 'Search titles, briefs, and comments…'}
+                  placeholder={copy.placeholder}
                   aria-label={`Search ${entityLabel}`}
                   aria-controls="search-results"
                   aria-activedescendant={results[activeIndex] ? `search-result-${activeIndex}` : undefined}
@@ -226,7 +247,7 @@ export function SearchDialog({
               {!query.trim() ? (
                 <div className="search-empty">
                   <strong>Find {entityLabel} by word, prefix, or ID.</strong>
-                  <span>Results include archived and completed items.</span>
+                  <span>{copy.includes}</span>
                 </div>
               ) : null}
               {loading ? <p className="search-status">Searching…</p> : null}
@@ -235,47 +256,52 @@ export function SearchDialog({
                 <p className="search-status">No {entityLabel} match “{query.trim()}”.</p>
               ) : null}
               <div className="search-results" id="search-results" role="listbox" aria-label="Search results">
-                {results.map((result, index) => (
-                  <button
-                    key={`${result.type}-${result.id}`}
-                    ref={index === activeIndex ? activeResultRef : undefined}
-                    id={`search-result-${index}`}
-                    type="button"
-                    role="option"
-                    aria-selected={index === activeIndex}
-                    className={`search-result task-item${result.status === 'completed' ? ' task-item-completed' : ''}`}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => selectResult(result)}
-                  >
-                    <span className="task-item-row">
-                      <span className="task-item-id-col">
-                        <span className="entity-num">{result.short_id}</span>
-                      </span>
-                      <span className="task-item-main">
-                        <span className="task-item-title-row">
-                          <strong className="task-item-title">{result.title}</strong>
+                {results.map((result, index) => {
+                  const status = result.type === 'ticket'
+                    ? ticketStatuses[result.status]
+                    : STATUS_BADGES[result.status];
+                  return (
+                    <button
+                      key={`${result.type}-${result.id}`}
+                      ref={index === activeIndex ? activeResultRef : undefined}
+                      id={`search-result-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={index === activeIndex}
+                      className={`search-result task-item${result.status === 'completed' ? ' task-item-completed' : ''}`}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => selectResult(result)}
+                    >
+                      <span className="task-item-row">
+                        <span className="task-item-id-col">
+                          <span className="entity-num">{result.short_id}</span>
                         </span>
-                        <span className="task-item-badges">
-                          <span className={`badge ${STATUS_BADGES[result.status].className}`}>
-                            <span className="badge-dot" />
-                            {STATUS_BADGES[result.status].label}
+                        <span className="task-item-main">
+                          <span className="task-item-title-row">
+                            <strong className="task-item-title">{result.title}</strong>
+                          </span>
+                          <span className="task-item-badges">
+                            <span className={`badge ${status.badge}`}>
+                              <span className="badge-dot" />
+                              {status.label}
+                            </span>
+                          </span>
+                          <span className="search-result-snippet">
+                            {result.snippet.map((part, partIndex) => part.match ? (
+                              <mark key={partIndex}>{part.text}</mark>
+                            ) : (
+                              <span key={partIndex}>{part.text}</span>
+                            ))}
+                          </span>
+                          <span className="search-result-meta">
+                            {result.type === 'idea' ? 'Idea' : result.project_name}
+                            <span aria-hidden="true">↵</span>
                           </span>
                         </span>
-                        <span className="search-result-snippet">
-                          {result.snippet.map((part, partIndex) => part.match ? (
-                            <mark key={partIndex}>{part.text}</mark>
-                          ) : (
-                            <span key={partIndex}>{part.text}</span>
-                          ))}
-                        </span>
-                        <span className="search-result-meta">
-                          {result.type === 'task' ? result.project_name : 'Idea'}
-                          <span aria-hidden="true">↵</span>
-                        </span>
                       </span>
-                    </span>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

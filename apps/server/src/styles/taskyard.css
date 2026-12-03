@@ -4889,6 +4889,13 @@ span.ta35-label-pill {
 
 .ticket-rail {
   background: var(--bg);
+  container-type: size;
+}
+
+@media (max-width: 800px) {
+  .ticket-rail .task-rail-head:has(.task-rail-project-wrap) .task-rail-head-label {
+    display: none;
+  }
 }
 
 .ticket-card-list {
