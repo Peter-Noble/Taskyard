@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { Machine, Project, SearchResult, Thread } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { SearchDialog } from '@/components/search-dialog';
@@ -29,24 +29,22 @@ type MachinesResponse = {
 type ThreadsResponse = { threads: Thread[] };
 type ProjectsResponse = { projects: Project[] };
 
-export function DashboardClient({
-  initialPanels,
-  initialTaskId = null,
-}: {
-  initialPanels?: PanelVisibility;
-  initialTaskId?: string | null;
-}) {
+export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibility }) {
   const router = useRouter();
+  const params = useSearchParams();
+  const requestedTaskId = params.get('task');
+  const composingTask = !requestedTaskId && params.get('new') === '1';
   const { active, loaded: collectionsLoaded, select: selectCollection } = useCollections();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [centerMode, setCenterMode] = useState<'chat' | 'task'>('chat');
+  const [resolvedTask, setResolvedTask] = useState<{ urlId: string; id: string | null } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [taskTick, setTaskTick] = useState(0);
   const [selectedTaskUpdatedAt, setSelectedTaskUpdatedAt] = useState<string | null>(null);
   const [liveProjectId, setLiveProjectId] = useState<string | null>(null);
-  const [composingTask, setComposingTask] = useState(false);
   const [taskFilter, setTaskFilter] = useState<TaskRailFilterState>(defaultTaskRailFilter);
+  const currentTask = resolvedTask?.urlId === requestedTaskId ? resolvedTask : null;
+  const selectedTaskId = currentTask?.id ?? null;
+  const detailOpen = Boolean(requestedTaskId || composingTask);
 
   const { data: machinesData } = useJsonFetch<MachinesResponse>('/api/machines');
   const { data: threadsData, refresh: refreshThreads } = useJsonFetch<ThreadsResponse>('/api/threads');
@@ -85,27 +83,27 @@ export function DashboardClient({
   }, [active, liveProjectId, visibleProjects]);
 
   useEffect(() => {
-    if (!initialTaskId || !collectionsLoaded) return;
-    let cancelled = false;
-    void fetch(`/api/tasks/${encodeURIComponent(initialTaskId)}`)
+    if (!requestedTaskId || !collectionsLoaded) return;
+    const controller = new AbortController();
+    void fetch(`/api/tasks/${encodeURIComponent(requestedTaskId)}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) return null;
         return (await res.json()) as { task: { id: string; project_id: string } };
       })
       .then((data) => {
-        if (cancelled || !data) return;
-        if (active && !active.project_ids.includes(data.task.project_id)) selectCollection(null);
-        setLiveProjectId(data.task.project_id);
-        setSelectedTaskId(data.task.id);
-        setComposingTask(false);
-        setCenterMode('task');
+        if (controller.signal.aborted) return;
+        if (data) {
+          if (active && !active.project_ids.includes(data.task.project_id)) selectCollection(null);
+          setLiveProjectId(data.task.project_id);
+        }
+        setResolvedTask({ urlId: requestedTaskId, id: data?.task.id ?? null });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResolvedTask({ urlId: requestedTaskId, id: null });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialTaskId, collectionsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => controller.abort();
+  }, [requestedTaskId, collectionsLoaded, active, selectCollection]);
 
-  const liveTaskOpen = centerMode === 'task' && !composingTask && Boolean(selectedTaskId);
   const liveProjectName = visibleProjects.find((project) => project.id === liveProjectId)?.name ?? 'project';
 
   const events = useEventStream(selectedThreadId);
@@ -114,25 +112,16 @@ export function DashboardClient({
     setSelectedTaskUpdatedAt(updatedAt);
   }, []);
 
-  function updateDashboardUrl(taskId?: string) {
-    const params = new URLSearchParams();
-    if (taskId) params.set('task', taskId);
-    const query = params.size ? `?${params.toString()}` : '';
-    window.history.replaceState(null, '', `/dashboard${query}`);
-  }
-
   function showChat() {
-    setCenterMode('chat');
-    setSelectedTaskId(null);
-    setComposingTask(false);
-    updateDashboardUrl();
+    if (detailOpen) window.history.replaceState(null, '', '/dashboard');
   }
 
-  function showTaskDetail(taskId: string, urlId = taskId) {
-    setComposingTask(false);
-    setSelectedTaskId(taskId);
-    setCenterMode('task');
-    updateDashboardUrl(urlId);
+  function showTaskDetail(taskId: string, urlId = taskId, replace = false) {
+    setResolvedTask({ urlId, id: taskId });
+    const href = `/dashboard?${new URLSearchParams({ task: urlId })}`;
+    if (href === window.location.pathname + window.location.search) return;
+    if (replace) window.history.replaceState(null, '', href);
+    else window.history.pushState(null, '', href);
   }
 
   function handleSearchSelect(result: SearchResult) {
@@ -143,7 +132,7 @@ export function DashboardClient({
   }
 
   function handleSelectTask(taskId: string) {
-    if (selectedTaskId === taskId && centerMode === 'task' && !composingTask) {
+    if (selectedTaskId === taskId) {
       showChat();
       return;
     }
@@ -152,9 +141,7 @@ export function DashboardClient({
 
   function handleNewTask() {
     if (!liveProjectId) return;
-    setComposingTask(true);
-    setSelectedTaskId(null);
-    setCenterMode('task');
+    if (!composingTask) window.history.pushState(null, '', '/dashboard?new=1');
   }
 
   function handleSelectThread(id: string) {
@@ -168,12 +155,7 @@ export function DashboardClient({
     showChat();
   }
 
-  const streamTitle =
-    centerMode === 'task' && selectedTaskId
-      ? null
-      : selectedThread
-        ? threadTitle(selectedThread)
-        : 'Select a thread';
+  const streamTitle = selectedThread ? threadTitle(selectedThread) : 'Select a thread';
 
   const taskHead = (
           <header className="panel-head task-rail-head ta35-filter-head">
@@ -205,12 +187,12 @@ export function DashboardClient({
           </header>
   );
 
-  const streamHead = liveTaskOpen ? null : (
+  const streamHead = requestedTaskId ? null : (
           <header
             className="panel-head stream-header"
-            aria-label={centerMode === 'task' ? 'Selected task' : 'Selected thread'}
+            aria-label={composingTask ? 'New task' : 'Selected thread'}
           >
-            {centerMode === 'chat' ? (
+            {!composingTask ? (
               <div className="stream-header-view">
                 <div className="stream-header-main">
                   <h2 className="stream-title">{streamTitle}</h2>
@@ -237,14 +219,7 @@ export function DashboardClient({
             ) : (
               <div className="stream-header-view stream-header-task">
                 <div className="stream-header-main">
-                  <h2 className="stream-title">
-                    {composingTask ? `Add new task to ${liveProjectName}` : 'Task'}
-                  </h2>
-                </div>
-                <div className="stream-header-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={showChat}>
-                    Back to thread
-                  </button>
+                  <h2 className="stream-title">Add new task to {liveProjectName}</h2>
                 </div>
               </div>
             )}
@@ -266,7 +241,7 @@ export function DashboardClient({
 
   const streamBody = (
           <section className="stream-panel" aria-label="Center panel">
-            {centerMode === 'chat' ? (
+            {!detailOpen ? (
               <div className="center-view">
                 <div className="stream-body">
                   {selectedThread ? (
@@ -278,6 +253,8 @@ export function DashboardClient({
                   )}
                 </div>
               </div>
+            ) : requestedTaskId && !selectedTaskId ? (
+              <p className="empty-state" role="status">{currentTask ? 'Task unavailable.' : 'Loading task…'}</p>
             ) : (
               <div className="center-view task-detail-view">
                 <LiveTaskDetail
@@ -290,9 +267,9 @@ export function DashboardClient({
                   onSelectTask={handleSelectTask}
                   onChanged={() => setTaskTick((n) => n + 1)}
                   onCreated={(id) => {
-                    setComposingTask(false);
-                    setSelectedTaskId(id);
-                    setCenterMode('task');
+                    if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).get('new') === '1') {
+                      showTaskDetail(id, id, true);
+                    }
                     setTaskTick((n) => n + 1);
                   }}
                   onCancelCreate={showChat}
@@ -333,6 +310,7 @@ export function DashboardClient({
     >
       <WorkspaceSeams
         initialPanels={initialPanels}
+        detailOpen={detailOpen}
         taskHead={taskHead}
         taskBody={taskBody}
         streamHead={streamHead}

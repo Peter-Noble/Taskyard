@@ -13,15 +13,13 @@ export default async function TicketsPage({ searchParams }: {
   const db = getDb();
   const projects = listTicketProjects(db, gate.person.id);
   const params = await searchParams;
-  if (!params.project && projects.length > 0) {
-    const ticketId = typeof params.ticket === 'string' ? params.ticket : undefined;
+  const ticketId = typeof params.ticket === 'string' ? params.ticket : undefined;
+  if (!params.project && ticketId && projects.length > 0) {
     let projectId = projects[0].id;
-    if (ticketId) {
-      try {
-        projectId = getTicket(db, gate.person.id, ticketId).project_id;
-      } catch (err) {
-        if (!(err instanceof TicketError && err.statusCode === 404)) throw err;
-      }
+    try {
+      projectId = getTicket(db, gate.person.id, ticketId).project_id;
+    } catch (err) {
+      if (!(err instanceof TicketError && err.statusCode === 404)) throw err;
     }
     redirect(ticketsHref(projectId, ticketId));
   }

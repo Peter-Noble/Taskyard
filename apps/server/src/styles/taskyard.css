@@ -111,6 +111,7 @@ a:hover {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--header-h) 1fr;
   grid-template-areas:
     "header"
@@ -131,6 +132,7 @@ a:hover {
 .header-brand {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: var(--space-3);
   text-decoration: none;
   color: var(--fg);
@@ -163,6 +165,10 @@ a:hover {
   font-weight: 700;
   font-size: 15px;
   letter-spacing: -0.03em;
+}
+
+.btn.header-pages-button {
+  display: none;
 }
 
 .header-nav {
@@ -221,15 +227,15 @@ a:hover {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .user-session {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  flex-shrink: 0;
   width: auto;
+  min-width: 42px;
   max-width: 16rem;
   height: 32px;
   padding: 0 var(--space-2) 0 0;
@@ -756,6 +762,7 @@ a:hover {
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1929,12 +1936,12 @@ a:hover {
 .detail-layout {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 900px) {
   .detail-layout {
-    grid-template-columns: 1fr min(280px, 30%);
+    grid-template-columns: minmax(0, 1fr) min(280px, 30%);
   }
 }
 
@@ -1955,6 +1962,7 @@ a:hover {
   margin: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .port-links {
@@ -2303,6 +2311,7 @@ a:hover {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .overview-item-meta {
@@ -2311,6 +2320,7 @@ a:hover {
   font-size: 13px;
   color: var(--muted);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .overview-item-badge {
@@ -2597,16 +2607,119 @@ html:has(body.launcher-page) {
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1279px) {
+  .app-shell {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
   .top-header {
-    padding: var(--space-3) var(--space-4);
+    position: relative;
+    justify-content: flex-start;
     flex-wrap: wrap;
-    height: auto;
     min-height: var(--header-h);
+    padding: var(--space-1) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .header-brand .brand-name {
+    display: none;
+  }
+
+  .btn.header-pages-button {
+    display: inline-flex;
+    min-height: 40px;
+    max-width: min(18rem, 48vw);
+    padding-inline: var(--space-3);
+  }
+
+  .header-page-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-header .page-title {
+    display: none;
   }
 
   .header-nav {
     display: none;
+    position: absolute;
+    z-index: 20;
+    inset-block-start: 100%;
+    inset-inline-start: var(--space-3);
+    width: min(15rem, calc(100% - 2 * var(--space-3)));
+    max-height: 60dvh;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 8px 24px oklch(12% 0.012 250 / 0.16);
+  }
+
+  .header-pages-button[aria-expanded="true"] + .header-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .header-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .header-nav .ticket-status-indicators {
+    position: static;
+    transform: none;
+    margin-inline-start: auto;
+  }
+
+  .header-actions {
+    max-width: 100%;
+    margin-inline-start: auto;
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 767px) {
+  html.ty-sandbox:has(.app-shell) {
+    --sandbox-banner-h: 20px;
+  }
+
+  html.ty-sandbox:has(.app-shell) body::before {
+    position: relative;
+    display: block;
+    left: auto;
+    height: var(--sandbox-banner-h);
+    transform: none;
+    text-align: center;
+  }
+
+  html.ty-sandbox .app-shell {
+    height: calc(100dvh - var(--sandbox-banner-h));
+  }
+
+  .header-actions > .search-trigger,
+  .header-actions .collection-switcher,
+  .header-actions .user-session {
+    min-height: 40px;
+  }
+
+  .header-actions .user-session {
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .header-actions .user-session-name {
+    display: none;
+  }
+
+  .header-actions .collection-switcher {
+    min-width: 0;
+    max-width: 8rem;
   }
 
   .main-padded {
@@ -2628,6 +2741,7 @@ html:has(body.launcher-page) {
     display: block;
     border: none;
     padding: var(--space-2) 0;
+    overflow-wrap: anywhere;
   }
 
   .machines-table td::before {
@@ -2818,6 +2932,7 @@ html:has(body.launcher-page) {
 }
 
 .task-view {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -2860,6 +2975,10 @@ html:has(body.launcher-page) {
   gap: var(--space-3);
   min-width: 0;
   width: 100%;
+}
+
+.task-view-heading {
+  display: contents;
 }
 
 .task-view-head.is-open .task-view-top {
@@ -3338,40 +3457,28 @@ html:has(body.launcher-page) {
 @media (max-width: 1023px) {
   .workspace-seams-columns {
     flex-direction: column;
-    overflow: auto;
   }
 
-  .workspace-rail-tasks,
-  .workspace-rail-threads {
+  .workspace-seams[data-detail-open="true"] .workspace-rail-tasks,
+  .workspace-seams[data-detail-open="false"] .workspace-center,
+  .workspace-seams .workspace-rail-threads,
+  .workspace-seams .workspace-workers,
+  .workspace-seams .workspace-strip,
+  .workspace-seams .workspace-seam {
+    display: none;
+  }
+
+  .workspace-rail-tasks {
+    flex: 1;
     width: 100%;
-    height: 220px;
-    max-height: 220px;
   }
 
-  .workspace-center {
-    flex: 1 0 320px;
-    min-height: 320px;
+  .workspace-center .stream-header-view {
+    padding-inline: var(--space-3);
   }
 
-  .workspace-strip-left,
-  .workspace-strip-right {
-    writing-mode: horizontal-tb;
-    width: 100%;
-    height: 32px;
-    border-right: none;
-    border-left: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .workspace-seam-right,
-  .workspace-seam-left {
-    top: auto;
-    bottom: 0;
-    left: 50%;
-    right: auto;
-    width: 48px;
-    height: 18px;
-    transform: translate(-50%, 50%);
+  .workspace-seams .btn-rail-new {
+    min-height: 40px;
   }
 
   .workspace-seams .task-rail,
@@ -3488,6 +3595,7 @@ html:has(body.launcher-page) {
 
 .people-row strong {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .people-username,
@@ -3511,6 +3619,7 @@ html:has(body.launcher-page) {
 }
 
 .collection-switcher {
+  min-width: 5rem;
   max-width: 11rem;
   height: 32px;
   padding-top: 0;
@@ -4378,7 +4487,8 @@ span.ta35-label-pill {
 .discussion-workspace {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - var(--header-h));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
   min-height: 0;
   border-top: 1px solid var(--border);
 }
@@ -4445,7 +4555,9 @@ span.ta35-label-pill {
 }
 
 .discussion-panel {
+  container-type: inline-size;
   grid-area: auto;
+  min-width: 0;
   overflow: hidden;
   background: var(--bg);
 }
@@ -4531,17 +4643,6 @@ span.ta35-label-pill {
   text-decoration: none;
 }
 
-@media (max-width: 800px) {
-  .discussion-workspace {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-}
-
-.tickets-workspace {
-  flex: 1;
-  height: auto;
-}
-
 .ticket-editor-pane {
   overflow-y: auto;
 }
@@ -4549,12 +4650,6 @@ span.ta35-label-pill {
 .ticket-rail {
   background: var(--bg);
   container-type: size;
-}
-
-@media (max-width: 800px) {
-  .ticket-rail .task-rail-head:has(.task-rail-project-wrap) .task-rail-head-label {
-    display: none;
-  }
 }
 
 .ticket-card-list {
@@ -4611,32 +4706,123 @@ span.ta35-label-pill {
   text-transform: capitalize;
 }
 
-@media (max-width: 640px) {
-  .tickets-workspace {
+@media (max-width: 1023px) {
+  .discussion-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(8rem, 32%) minmax(0, 1fr);
   }
 
-  .tickets-workspace .discussion-rail {
+  .discussion-rail {
     border-right: 0;
-    border-bottom: 1px solid var(--border);
   }
 
-  .ticket-stream-header {
+  .discussion-workspace[data-detail-open="true"] .discussion-rail,
+  .discussion-workspace[data-detail-open="false"] .discussion-panel {
+    display: none;
+  }
+
+  .discussion-rail .btn-rail-new {
+    min-height: 40px;
+  }
+
+  .workspace-seams .task-item-title,
+  .discussion-rail .task-item-title {
+    font-size: 14px;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container (max-width: 1023px) {
+  .task-view-head,
+  .discussion-panel .stream-header {
     height: auto;
+    min-height: 0;
     max-height: none;
   }
 
-  .ticket-stream-header .stream-header-view {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: center;
+  .task-view-head {
+    padding: 0;
+  }
+
+  .task-view-top,
+  .task-view-head.is-open .task-view-top,
+  .discussion-panel .stream-header-view {
+    flex-wrap: wrap;
     height: auto;
+    min-height: 0;
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
   }
 
-  .ticket-stream-header .stream-header-main {
-    grid-column: 1 / -1;
+  .task-view-heading {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .task-view-heading .entity-num {
+    flex-shrink: 0;
+  }
+
+  .task-view-top .task-detail-title,
+  .task-view-inline-meta,
+  .discussion-panel .stream-title,
+  .discussion-panel .stream-sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .task-view-top .task-detail-title {
+    flex: 1;
+  }
+
+  .task-view-inline-meta {
+    max-width: 100%;
+  }
+
+  .task-view-head > .task-view-details {
+    max-height: min(45dvh, 24rem);
+    overflow: auto;
+  }
+
+  .task-view-details {
+    overflow-wrap: anywhere;
+  }
+
+  .discussion-panel .stream-header-main,
+  .task-view-top > .ta35-labels-pills {
+    flex: 1 1 100%;
+  }
+
+  .discussion-panel .stream-header-actions,
+  .task-view-top-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .task-view-status-badge {
+    text-transform: none;
+  }
+
+  .ta35-labels-pills {
+    max-width: 100%;
+  }
+
+  .ta35-label-pill-wrap {
+    position: static;
+    max-width: 100%;
+  }
+
+  .ta35-label-pill {
+    height: auto;
+    min-height: 32px;
+    max-width: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ta35-label-popup {
+    width: min(100%, 18rem);
+    min-width: 0;
   }
 }

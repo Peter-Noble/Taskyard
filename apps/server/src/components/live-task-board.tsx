@@ -931,8 +931,10 @@ function TaskEditor({
     <div className="task-view" aria-label="Task detail">
       <header className={`task-view-head${headerOpen ? ' is-open' : ''} has-label-pills`}>
         <div className="task-view-top">
-          <span className="entity-num">{task.short_id}</span>
-          <h2 className="task-detail-title">{task.title}</h2>
+          <div className="task-view-heading">
+            <span className="entity-num">{task.short_id}</span>
+            <h2 className="task-detail-title">{task.title}</h2>
+          </div>
           <span className="task-view-inline-meta">{task.assignee || 'Unassigned'}</span>
           {task.blocked_by.length > 0 ? (
             <span className="task-view-inline-meta">

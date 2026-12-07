@@ -1,14 +1,24 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   DEFAULT_PANEL_VISIBILITY,
   writePanelVisibility,
   type PanelVisibility,
 } from '@/lib/panel-visibility';
 
+// Match the workspace layout breakpoint in taskyard.css.
+const COMPACT_WORKSPACE = '(max-width: 1023px)';
+
+function subscribeToCompactLayout(onChange: () => void) {
+  const media = window.matchMedia(COMPACT_WORKSPACE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 type WorkspaceSeamsProps = {
   initialPanels?: PanelVisibility;
+  detailOpen: boolean;
   taskHead: ReactNode;
   taskBody: ReactNode;
   streamHead: ReactNode;
@@ -17,15 +27,6 @@ type WorkspaceSeamsProps = {
   threadBody: ReactNode;
   workers: ReactNode;
 };
-
-function Center({ head, body }: { head: ReactNode; body: ReactNode }) {
-  return (
-    <div className="workspace-center">
-      {head ? <div className="workspace-slot-head">{head}</div> : null}
-      <div className="workspace-slot-body">{body}</div>
-    </div>
-  );
-}
 
 function OpenRail({
   side,
@@ -59,6 +60,7 @@ function OpenRail({
 
 export function WorkspaceSeams({
   initialPanels = DEFAULT_PANEL_VISIBILITY,
+  detailOpen,
   taskHead,
   taskBody,
   streamHead,
@@ -68,6 +70,20 @@ export function WorkspaceSeams({
   workers,
 }: WorkspaceSeamsProps) {
   const [open, setOpen] = useState(initialPanels);
+  const compact = useSyncExternalStore(
+    subscribeToCompactLayout,
+    () => window.matchMedia(COMPACT_WORKSPACE).matches,
+    () => false,
+  );
+  const detail = useRef<HTMLElement>(null);
+  const previousDetailOpen = useRef(detailOpen);
+
+  useEffect(() => {
+    if (compact && detailOpen && !previousDetailOpen.current) {
+      detail.current?.focus({ preventScroll: true });
+    }
+    previousDetailOpen.current = detailOpen;
+  }, [compact, detailOpen]);
 
   function toggle(key: keyof PanelVisibility) {
     const next = { ...open, [key]: !open[key] };
@@ -76,16 +92,19 @@ export function WorkspaceSeams({
   }
 
   return (
-    <div className="workspace-seams">
+    <div className="workspace-seams" data-detail-open={detailOpen}>
       <div className="workspace-seams-columns">
-        {open.tasks ? (
+        {open.tasks || compact ? (
           <OpenRail side="tasks" head={taskHead} body={taskBody} onHide={() => toggle('tasks')} />
         ) : (
           <button type="button" className="workspace-strip workspace-strip-left" onClick={() => toggle('tasks')}>
             Tasks
           </button>
         )}
-        <Center head={streamHead} body={streamBody} />
+        <section ref={detail} className="workspace-center" aria-label="Dashboard detail" tabIndex={-1}>
+          {streamHead ? <div className="workspace-slot-head">{streamHead}</div> : null}
+          <div className="workspace-slot-body">{streamBody}</div>
+        </section>
         {open.threads ? (
           <OpenRail side="threads" head={threadHead} body={threadBody} onHide={() => toggle('threads')} />
         ) : (

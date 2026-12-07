@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Idea, IdeaDetail, PromoteIdeaResponse, SearchResult } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { SearchDialog } from '@/components/search-dialog';
 import { useCollections } from '@/components/collection-provider';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
+import { DiscussionWorkspace } from '@/components/discussion-workspace';
 import { MarkdownMessage } from '@/components/markdown-message';
 import {
   defaultIdeaRailFilter,
@@ -25,16 +27,13 @@ async function readError(res: Response): Promise<string> {
   }
 }
 
-export function IdeasClient({
-  initialIdeaId,
-}: {
-  initialIdeaId: string | null;
-}) {
+export function IdeasClient() {
+  const ideaId = useSearchParams().get('idea');
   const { active, collections, select } = useCollections();
   const person = useSessionPerson();
   const [filter, setFilter] = useState(defaultIdeaRailFilter);
   const [ideas, setIdeas] = useState<Idea[]>([]);
-  const [selected, setSelected] = useState<IdeaDetail | null>(null);
+  const [loadedIdea, setSelected] = useState<IdeaDetail | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsEditing, setDetailsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,23 +52,24 @@ export function IdeasClient({
   const [repoUrl, setRepoUrl] = useState('');
   const [defaultBranch, setDefaultBranch] = useState('main');
   const visibleIdeas = useMemo(() => filterAndSortIdeas(ideas, filter), [ideas, filter]);
+  const selected = !ideaId || loadedIdea?.id === ideaId || loadedIdea?.short_id === ideaId ? loadedIdea : null;
 
-  const loadDetail = useCallback(async (id: string) => {
-    const res = await fetch(`/api/ideas/${encodeURIComponent(id)}`);
+  const loadDetail = useCallback(async (id: string, signal?: AbortSignal) => {
+    const res = await fetch(`/api/ideas/${encodeURIComponent(id)}`, { signal });
     if (!res.ok) throw new Error(await readError(res));
     const data = (await res.json()) as { idea: IdeaDetail };
-    setSelected(data.idea);
     return data.idea;
   }, []);
+
+  function selectIdea(id: string) {
+    const href = `/ideas?${new URLSearchParams({ idea: id })}`;
+    if (href !== window.location.pathname + window.location.search) window.history.pushState(null, '', href);
+  }
 
   function handleSearchSelect(result: SearchResult) {
     if (result.type !== 'idea') return;
     setFilter(onlyIdeaStatus(result.status));
-    void loadDetail(result.id).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Failed to load idea');
-    });
-    const params = new URLSearchParams({ idea: result.short_id });
-    window.history.replaceState(null, '', `/ideas?${params.toString()}`);
+    selectIdea(result.short_id);
   }
 
   const loadIdeas = useCallback(async () => {
@@ -83,25 +83,34 @@ export function IdeasClient({
       setIdeas(data.ideas);
       setError(null);
       const initialIdeas = filterAndSortIdeas(data.ideas, defaultIdeaRailFilter());
-      if (!selected && !initialIdeaId && initialIdeas[0]) await loadDetail(initialIdeas[0].id);
+      if (!loadedIdea && !ideaId && initialIdeas[0]) {
+        const firstIdea = await loadDetail(initialIdeas[0].id);
+        setSelected((current) => current ?? firstIdea);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load ideas');
     } finally {
       setLoading(false);
     }
-  }, [active, initialIdeaId, loadDetail, selected]);
+  }, [active, ideaId, loadDetail, loadedIdea]);
 
   useEffect(() => {
     void loadIdeas();
   }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (initialIdeaId) {
-      void loadDetail(initialIdeaId).catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Failed to load idea');
+    if (!ideaId) return;
+    const controller = new AbortController();
+    setError(null);
+    void loadDetail(ideaId, controller.signal)
+      .then((idea) => {
+        if (!controller.signal.aborted) setSelected(idea);
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load idea');
       });
-    }
-  }, [initialIdeaId, loadDetail]);
+    return () => controller.abort();
+  }, [ideaId, loadDetail]);
 
   useEffect(() => {
     if (!selected) return;
@@ -129,6 +138,7 @@ export function IdeasClient({
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as { idea: IdeaDetail };
       setSelected(data.idea);
+      selectIdea(data.idea.short_id);
       setFilter(defaultIdeaRailFilter());
       setNewTitle('');
       setNewDescription('');
@@ -155,7 +165,7 @@ export function IdeasClient({
       });
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as { idea: IdeaDetail };
-      setSelected(data.idea);
+      setSelected((current) => current?.id === data.idea.id ? data.idea : current);
       setDetailsEditing(false);
       await loadIdeas();
     } catch (err) {
@@ -176,7 +186,7 @@ export function IdeasClient({
       });
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as { idea: IdeaDetail };
-      setSelected(data.idea);
+      setSelected((current) => current?.id === data.idea.id ? data.idea : current);
       setFilter(onlyIdeaStatus(data.idea.status));
       await loadIdeas();
     } catch (err) {
@@ -198,7 +208,8 @@ export function IdeasClient({
       });
       if (!res.ok) throw new Error(await readError(res));
       setComment('');
-      await loadDetail(selected.id);
+      const updatedIdea = await loadDetail(selected.id);
+      setSelected((current) => current?.id === updatedIdea.id ? updatedIdea : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add comment');
     } finally {
@@ -223,7 +234,7 @@ export function IdeasClient({
       });
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as PromoteIdeaResponse;
-      setSelected(data.idea);
+      setSelected((current) => current?.id === data.idea.id ? data.idea : current);
       setPromoteOpen(false);
       setFilter(onlyIdeaStatus('promoted'));
       await loadIdeas();
@@ -249,7 +260,7 @@ export function IdeasClient({
         />
       )}
     >
-      <div className="discussion-workspace">
+      <DiscussionWorkspace detailOpen={Boolean(ideaId)}>
         <aside className="discussion-rail">
           <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
             <span className="task-rail-head-label">Ideas</span>
@@ -272,7 +283,7 @@ export function IdeasClient({
               value={filter}
               onChange={(next) => {
                 setFilter(next);
-                setSelected(null);
+                if (!ideaId) setSelected(null);
               }}
             />
             <button
@@ -299,7 +310,7 @@ export function IdeasClient({
                   <button
                     type="button"
                     className={selected?.id === idea.id ? 'is-selected' : ''}
-                    onClick={() => void loadDetail(idea.id)}
+                    onClick={() => selectIdea(idea.short_id)}
                   >
                     <span className="idea-short-id">{idea.short_id}</span>
                     <strong>{idea.title}</strong>
@@ -311,15 +322,15 @@ export function IdeasClient({
           </div>
         </aside>
 
-        <section className="stream-panel discussion-panel" aria-label="Idea detail">
+        <section className="stream-panel discussion-panel" aria-label="Idea detail" tabIndex={-1}>
           <header className="panel-head stream-header" aria-label="Selected idea">
             <div className="stream-header-view">
               <div className="stream-header-main">
-                <h2 className="stream-title">{selected?.title ?? 'Select an idea'}</h2>
+                <h2 className="stream-title">{selected?.title ?? (ideaId ? (error ? 'Idea unavailable' : 'Loading idea…') : 'Select an idea')}</h2>
                 <p className="stream-sub">
                   {selected
                     ? `${selected.short_id} · ${selected.status} · ${selected.collections.map((item) => item.name).join(' · ') || 'No collections'}`
-                    : 'Choose an idea from the rail or capture a new one'}
+                    : ideaId ? null : 'Choose an idea from the rail or capture a new one'}
                 </p>
               </div>
               {selected ? (
@@ -357,7 +368,7 @@ export function IdeasClient({
           <div className="stream-body">
             {error ? <p className="form-error discussion-error">{error}</p> : null}
             {!selected ? (
-              <div className="empty-state discussion-empty">Select an idea or capture a new one.</div>
+              !ideaId && <div className="empty-state discussion-empty">Select an idea or capture a new one.</div>
             ) : (
               <div className="discussion-content">
                 {detailsOpen ? (
@@ -458,7 +469,7 @@ export function IdeasClient({
             )}
           </div>
         </section>
-      </div>
+      </DiscussionWorkspace>
 
       {createOpen ? (
         <div className="modal-overlay" role="presentation" onClick={() => setCreateOpen(false)}>
