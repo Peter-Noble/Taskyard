@@ -40,13 +40,13 @@ describe('taskyard setup', () => {
   });
 });
 
-describe('task labels', () => {
-  function run(...args: string[]) {
-    const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
-    registerTaskCommands(program);
-    return program.parseAsync(['task', ...args], { from: 'user' });
-  }
+function run(...args: string[]) {
+  const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
+  registerTaskCommands(program);
+  return program.parseAsync(['task', ...args], { from: 'user' });
+}
 
+describe('task labels', () => {
   it('sends type, priority, and category when creating and updating a task', async () => {
     const task = { short_id: 'EX-1', task_type: 'bug', priority: 'high', category: 'CLI auth' };
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ task, decisions: [] }));
@@ -82,5 +82,71 @@ describe('task labels', () => {
     await expect(run('update', 'EX-1', '--priority', 'urgent')).rejects.toThrow(/Allowed choices/);
     await expect(run('update', 'EX-1', '--category', 'Terminal', '--clear-category')).rejects.toThrow(/cannot be used with/);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('task decision delete', () => {
+  it('deletes a decision on the specified task and returns the updated task', async () => {
+    const task = { short_id: 'EX-1', decisions: [] };
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      Response.json(init?.method === 'DELETE' ? { task } : { decisions: [] }),
+    );
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    await run('decision', 'delete', 'D-014', '--task', 'EX-1');
+
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/tasks/EX-1/decisions?decision_id=D-014'),
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(output).toHaveBeenCalledWith(`${JSON.stringify({ task })}\n`);
+  });
+
+  it('requires the owning task before sending a request', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+
+    await expect(run('decision', 'delete', 'D-014')).rejects.toThrow(/--task/);
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('task decision edit', () => {
+  it('sends only the supplied changes and can clear the rationale', async () => {
+    const decision = { id: 'D-014', choice: 'Keep the existing wording', why: '' };
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      Response.json(init?.method === 'PATCH' ? { decision } : { decisions: [] }),
+    );
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    await run('decision', 'edit', 'D-014', '--task', 'EX-1', '--why', '');
+
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/tasks/EX-1/decisions?decision_id=D-014'),
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ why: '' }) }),
+    );
+    expect(output).toHaveBeenCalledWith(`${JSON.stringify({ decision })}\n`);
+  });
+});
+
+describe('task decision list', () => {
+  it('lists the selected project in both output formats without exporting', async () => {
+    const decisions = [{
+      id: 'D-014', task_short_id: 'EX-1', choice: 'Keep the title', why: 'It fits', status: 'accepted',
+    }];
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ decisions }));
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    await run('decision', 'list', '--project', 'proj-1');
+    await run('decision', 'list', '--project', 'proj-1', '--pretty');
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(([url]) => new URL(String(url)).search)).toEqual([
+      '?project_id=proj-1', '?project_id=proj-1',
+    ]);
+    expect(output).toHaveBeenNthCalledWith(1, `${JSON.stringify({ decisions })}\n`);
+    expect(output).toHaveBeenNthCalledWith(2, 'D-014\tEX-1\taccepted\tKeep the title\n  It fits\n');
   });
 });

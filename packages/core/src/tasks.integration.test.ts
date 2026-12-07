@@ -18,6 +18,7 @@ import {
   TaskError,
   taskPrefixFromName,
   updateTask,
+  updateTaskDecision,
 } from './tasks.js';
 
 describe('task board', () => {
@@ -134,6 +135,38 @@ describe('task board', () => {
         'Keep the header on one line',
         'Keep the header on one line',
       ]);
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('edits decisions in place and keeps edits scoped to their owning task', () => {
+    const ctx = createTestDb();
+    try {
+      const project = createProject(ctx.db, { name: 'Taskyard' });
+      const task = createTask(ctx.db, { project_id: project.id, title: 'First task', status: 'completed' });
+      const other = createTask(ctx.db, { project_id: project.id, title: 'Second task' });
+      const decision = addTaskDecision(ctx.db, task.id, {
+        choice: 'Original choice', why: 'Original rationale', status: 'rejected',
+      })!;
+      markDecisionsExported(ctx.db, project.id, [decision.id]);
+      const [exported] = listProjectDecisions(ctx.db, project.id);
+
+      expect(() => updateTaskDecision(ctx.db, other.id, decision.id, { choice: 'Wrong task' })).toThrow('Decision not found');
+      expect(() => updateTaskDecision(ctx.db, task.id, decision.id, { choice: ' ' })).toThrow('choice is required');
+      expect(updateTaskDecision(ctx.db, task.short_id, decision.id, { choice: ' Revised choice ' }, 'Peter'))
+        .toEqual({ ...exported, choice: 'Revised choice' });
+      const edited = updateTaskDecision(ctx.db, task.id, decision.id, { why: '' }, 'Peter');
+      expect(edited).toEqual({ ...exported, choice: 'Revised choice', why: '' });
+      expect(listProjectDecisions(ctx.db, project.id)).toEqual([edited]);
+      expect(listPendingDecisions(ctx.db, project.id)).toEqual([]);
+
+      updateTaskDecision(ctx.db, task.id, decision.id, { why: '' }, 'Peter');
+      const edits = getTaskDetail(ctx.db, task.id)?.activity.filter(
+        (item) => item.type === 'change' && item.summary === 'edited a decision',
+      );
+      expect(edits).toHaveLength(2);
+      expect(edits?.map((item) => item.actor)).toEqual(['Peter', 'Peter']);
     } finally {
       ctx.cleanup();
     }

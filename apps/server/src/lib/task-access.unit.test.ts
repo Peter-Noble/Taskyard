@@ -1,4 +1,4 @@
-import { getDb, listTasks, personFromToken, type WebSession } from '@taskyard/core';
+import { getDb, getTaskProjectId, listTasks, personFromToken, updateTaskDecision, type WebSession } from '@taskyard/core';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,9 +23,11 @@ import { config, middleware } from '@/middleware';
 vi.mock('@taskyard/core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@taskyard/core')>(),
   getDb: vi.fn(() => ({})),
+  getTaskProjectId: vi.fn(),
   listTasks: vi.fn(() => []),
   staffProjectIds: vi.fn(() => ['project-id']),
   personFromToken: vi.fn(),
+  updateTaskDecision: vi.fn(),
 }));
 
 const context = { params: Promise.resolve({ id: 'fixture-id' }) };
@@ -105,6 +107,7 @@ describe('task API authentication', () => {
     ['POST', '/api/tasks/fixture-id/claim', claim.POST],
     ['POST', '/api/tasks/fixture-id/comments', comments.POST],
     ['POST', '/api/tasks/fixture-id/decisions', taskDecisions.POST],
+    ['PATCH', '/api/tasks/fixture-id/decisions', taskDecisions.PATCH],
     ['DELETE', '/api/tasks/fixture-id/decisions', taskDecisions.DELETE],
     ['POST', '/api/tasks/fixture-id/dependencies', dependencies.POST],
     ['DELETE', '/api/tasks/fixture-id/dependencies', dependencies.DELETE],
@@ -151,5 +154,28 @@ describe('task API authentication', () => {
     vi.mocked(personFromToken).mockReturnValue({ ...session, mustChangePassword: true });
     expect((await tasks.GET(req)).status).toBe(403);
     expect(listTasks).not.toHaveBeenCalled();
+  });
+
+  it('attributes decision edits to the CLI session and enforces task project access', async () => {
+    vi.mocked(personFromToken).mockReturnValue({ ...session, kind: 'cli' });
+    vi.mocked(updateTaskDecision).mockReturnValueOnce({
+      id: 'D-001', task_id: 'fixture-id', task_short_id: 'TA-1', project_id: 'project-id',
+      choice: 'Revised choice', why: '', status: 'accepted', exported_at: null, created_at: new Date(0).toISOString(),
+    });
+    const req = new Request('https://taskyard.test/api/tasks/fixture-id/decisions?decision_id=D-001', {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ choice: 'Revised choice', actor: 'Someone else' }),
+    });
+
+    vi.mocked(getTaskProjectId).mockReturnValueOnce('other-project-id');
+    expect((await taskDecisions.PATCH(req.clone(), context)).status).toBe(404);
+    expect(updateTaskDecision).not.toHaveBeenCalled();
+
+    vi.mocked(getTaskProjectId).mockReturnValueOnce('project-id');
+    const response = await taskDecisions.PATCH(req, context);
+    expect(response.status).toBe(200);
+    expect((await response.json()).decision.id).toBe('D-001');
+    expect(updateTaskDecision).toHaveBeenCalledWith(expect.anything(), 'fixture-id', 'D-001', { choice: 'Revised choice' }, 'Peter');
   });
 });

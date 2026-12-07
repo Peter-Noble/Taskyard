@@ -16,6 +16,7 @@ import type {
   TaskPriority,
   TaskStatus,
   TaskType,
+  UpdateTaskDecisionRequest,
   UpdateTaskRequest,
 } from '@taskyard/protocol';
 import { formatTask, formatTaskActivity, formatTaskChild } from './format.js';
@@ -739,18 +740,57 @@ export function addTaskDecision(db: TaskyardDb, id: string, req: AddTaskDecision
   return formatDecision(row, task.shortId);
 }
 
+function getTaskDecisionRow(db: TaskyardDb, taskId: string, decisionId: string) {
+  const key = decisionId.trim();
+  return db
+    .select()
+    .from(taskDecisions)
+    .where(and(
+      eq(taskDecisions.taskId, taskId),
+      or(eq(taskDecisions.id, key), eq(taskDecisions.shortId, key)),
+    ))
+    .get();
+}
+
+export function updateTaskDecision(
+  db: TaskyardDb,
+  id: string,
+  decisionId: string,
+  req: UpdateTaskDecisionRequest,
+  actor = 'user',
+) {
+  const choiceUpdate = req.choice?.trim();
+  const whyUpdate = req.why?.trim();
+  if (choiceUpdate === '') throw new TaskError('choice is required');
+  if (choiceUpdate === undefined && whyUpdate === undefined) {
+    throw new TaskError('Provide choice or why');
+  }
+
+  return db.transaction((tx) => {
+    const task = getTaskRow(tx, id);
+    if (!task) return null;
+    const decision = getTaskDecisionRow(tx, task.id, decisionId);
+    if (!decision) throw new TaskError('Decision not found', 404);
+
+    const choice = choiceUpdate ?? decision.choice;
+    const why = whyUpdate ?? decision.why;
+    if (choice === decision.choice && why === decision.why) {
+      return formatDecision(decision, task.shortId);
+    }
+
+    const now = new Date();
+    tx.update(taskDecisions).set({ choice, why }).where(eq(taskDecisions.id, decision.id)).run();
+    recordChange(tx, task.id, actor.trim() || 'user', 'edited a decision', `${decision.shortId} — ${choice}`, now);
+    tx.update(tasks).set({ updatedAt: now }).where(eq(tasks.id, task.id)).run();
+    return formatDecision({ ...decision, choice, why }, task.shortId);
+  });
+}
+
 export function removeTaskDecision(db: TaskyardDb, id: string, decisionId: string, actor = 'user') {
   const task = getTaskRow(db, id);
   if (!task) return null;
-  const key = decisionId.trim();
-  const decision =
-    db.select().from(taskDecisions).where(eq(taskDecisions.id, key)).get() ??
-    db
-      .select()
-      .from(taskDecisions)
-      .where(and(eq(taskDecisions.taskId, task.id), eq(taskDecisions.shortId, key)))
-      .get();
-  if (!decision || decision.taskId !== task.id) throw new TaskError('Decision not found');
+  const decision = getTaskDecisionRow(db, task.id, decisionId);
+  if (!decision) throw new TaskError('Decision not found');
 
   db.delete(taskDecisions).where(eq(taskDecisions.id, decision.id)).run();
   recordChange(db, task.id, actor.trim() || 'user', 'removed a decision', decision.choice);

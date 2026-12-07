@@ -5,6 +5,9 @@ import {
   cmdComment,
   cmdCreate,
   cmdDecisionAdd,
+  cmdDecisionDelete,
+  cmdDecisionEdit,
+  cmdDecisionList,
   cmdDepend,
   cmdExportDecisions,
   cmdGet,
@@ -167,6 +170,41 @@ export function registerTaskCommands(program: Command): void {
         );
       },
     );
+
+  decision
+    .command('edit')
+    .description('Edit the wording or rationale of a decision')
+    .argument('<id>', 'Decision id (for example D-014)')
+    .requiredOption('--task <id>', 'Task id or short id')
+    .option('--choice <text>', 'New decision wording')
+    .option('--why <text>', 'New rationale (empty string to clear)')
+    .option('--pretty', 'Human-readable output instead of JSON')
+    .action(async (id: string, opts: { task: string; choice?: string; why?: string; pretty?: boolean }) => {
+      await runTaskCommand(() => cmdDecisionEdit(id, opts.task, opts, Boolean(opts.pretty)));
+    });
+
+  decision
+    .command('delete')
+    .description('Delete a decision from a task')
+    .argument('<id>', 'Decision id (for example D-014)')
+    .requiredOption('--task <id>', 'Task id or short id')
+    .option('--pretty', 'Human-readable output instead of JSON')
+    .action(async (id: string, opts: { task: string; pretty?: boolean }) => {
+      await runTaskCommand(() => cmdDecisionDelete(id, opts.task, Boolean(opts.pretty)));
+    });
+
+  decision
+    .command('list')
+    .description('List decisions from completed tasks in a project')
+    .option('--project <id>', 'Project id (default: .taskyard/project.json or $TASKYARD_PROJECT_ID)')
+    .option('--pretty', 'Human-readable output instead of JSON')
+    .action(async (opts: { project?: string; pretty?: boolean }) => {
+      try {
+        await cmdDecisionList(opts.project, Boolean(opts.pretty));
+      } catch (err) {
+        writeError(err);
+      }
+    });
 
   decision
     .command('export')

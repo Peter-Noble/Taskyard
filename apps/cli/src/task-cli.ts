@@ -6,6 +6,7 @@ import type {
   TaskDetail,
   TaskStatus,
   ThreadDetail,
+  UpdateTaskDecisionRequest,
   UpdateTaskRequest,
 } from '@taskyard/protocol';
 import { announceUpdatedInstructions, writeAgentsInstructions } from './agents-file.js';
@@ -433,16 +434,62 @@ export async function cmdDecisionAdd(
   writeOutput(data, pretty);
 }
 
+export async function cmdDecisionDelete(id: string, task: string, pretty: boolean): Promise<void> {
+  const data = await apiFetch<GetTaskResponse>(
+    `/api/tasks/${encodeURIComponent(task)}/decisions?decision_id=${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+  writeOutput(data, pretty);
+}
+
+export async function cmdDecisionEdit(
+  id: string,
+  task: string,
+  changes: UpdateTaskDecisionRequest,
+  pretty: boolean,
+): Promise<void> {
+  const { choice, why } = changes;
+  if (choice === undefined && why === undefined) {
+    throw new TaskCliError(1, { error: 'Pass --choice or --why to edit the decision' });
+  }
+  const data = await apiFetch<{ decision: TaskDecision }>(
+    `/api/tasks/${encodeURIComponent(task)}/decisions?decision_id=${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify({ choice, why }) },
+  );
+  writeOutput(data, pretty);
+}
+
+function fetchProjectDecisions(projectId: string, serverUrl?: string) {
+  return apiFetch<{ decisions: TaskDecision[] }>(
+    `/api/decisions?project_id=${encodeURIComponent(projectId)}`,
+    undefined,
+    serverUrl,
+  );
+}
+
+export async function cmdDecisionList(project: string | undefined, pretty: boolean): Promise<void> {
+  const data = await fetchProjectDecisions(requireProjectId(project));
+  if (!pretty) {
+    writeOutput(data, false);
+    return;
+  }
+  if (data.decisions.length === 0) {
+    process.stdout.write('No decisions from completed tasks.\n');
+    return;
+  }
+  const rows = data.decisions.map((decision) => {
+    const summary = `${decision.id}\t${decision.task_short_id}\t${decision.status}\t${decision.choice}`;
+    return decision.why ? `${summary}\n  ${decision.why}` : summary;
+  });
+  process.stdout.write(`${rows.join('\n')}\n`);
+}
+
 async function syncDecisionFile(opts: {
   workspace: string;
   projectId: string;
   serverUrl: string;
 }): Promise<string[]> {
-  const data = await apiFetch<{ decisions: TaskDecision[] }>(
-    `/api/decisions?project_id=${encodeURIComponent(opts.projectId)}`,
-    undefined,
-    opts.serverUrl,
-  );
+  const data = await fetchProjectDecisions(opts.projectId, opts.serverUrl);
   if (data.decisions.length === 0) return [];
 
   const recorded = syncDecisionsFile(opts.workspace, data.decisions);

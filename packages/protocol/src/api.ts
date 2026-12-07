@@ -219,6 +219,8 @@ export type AddTaskDecisionRequest = {
   actor?: string;
 };
 
+export type UpdateTaskDecisionRequest = Pick<Partial<AddTaskDecisionRequest>, 'choice' | 'why'>;
+
 export type MarkDecisionsExportedRequest = {
   project_id: string;
   ids: string[];
