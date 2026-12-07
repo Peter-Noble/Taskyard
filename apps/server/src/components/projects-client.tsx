@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { AppShell } from '@/components/app-shell';
 import { ProjectAccessEditor } from '@/components/project-access-editor';
 import { useSessionPerson } from '@/components/providers';
-import { useTestData } from '@/lib/hooks/use-test-data';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
-import { TEST_PROJECTS } from '@/lib/test-data/fixtures';
 import type {
   CreateProjectRequest,
   Project,
@@ -115,12 +113,10 @@ function CreateProjectModal({
   open,
   onClose,
   onCreated,
-  testDataOn,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
-  testDataOn: boolean;
 }) {
   const [name, setName] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
@@ -132,10 +128,6 @@ function CreateProjectModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (testDataOn) {
-      setError('Disabled in test-data mode');
-      return;
-    }
     setSubmitting(true);
     setError(null);
     const body: CreateProjectRequest = {
@@ -222,7 +214,7 @@ function CreateProjectModal({
             <button type="button" className="btn btn-ghost" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting || testDataOn}>
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting ? 'Creating…' : 'Create project'}
             </button>
           </footer>
@@ -365,13 +357,11 @@ function CollectionsModal({ open, onClose }: { open: boolean; onClose: () => voi
 
 function ProjectRow({
   project: initial,
-  testDataOn,
   onSaved,
   archived,
   expanded,
 }: {
   project: Project;
-  testDataOn: boolean;
   onSaved: () => void;
   archived?: boolean;
   expanded: boolean;
@@ -382,13 +372,9 @@ function ProjectRow({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const counts = taskCounts(initial);
-  const canManage = initial.role === 'owner' || testDataOn;
+  const canManage = initial.role === 'owner';
 
   const save = useCallback(async () => {
-    if (testDataOn) {
-      setMessage('Disabled in test-data mode');
-      return;
-    }
     setSaving(true);
     setMessage(null);
     const body: UpdateProjectRequest = {
@@ -411,14 +397,10 @@ function ProjectRow({
     } finally {
       setSaving(false);
     }
-  }, [testDataOn, name, repoUrl, defaultBranch, initial.id, onSaved]);
+  }, [name, repoUrl, defaultBranch, initial.id, onSaved]);
 
   const setArchived = useCallback(
     async (nextArchived: boolean) => {
-      if (testDataOn) {
-        setMessage('Disabled in test-data mode');
-        return;
-      }
       setSaving(true);
       setMessage(null);
       try {
@@ -436,7 +418,7 @@ function ProjectRow({
         setSaving(false);
       }
     },
-    [testDataOn, initial.id, onSaved],
+    [initial.id, onSaved],
   );
 
   return (
@@ -496,7 +478,6 @@ function ProjectRow({
                 className="form-input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                disabled={testDataOn}
               />
             </label>
             <label className="form-field form-field-full">
@@ -507,7 +488,6 @@ function ProjectRow({
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
                 placeholder="https://github.com/org/repo.git"
-                disabled={testDataOn}
               />
             </label>
             <p className="project-form-hint">
@@ -521,7 +501,6 @@ function ProjectRow({
                 className="form-input spec-mono"
                 value={defaultBranch}
                 onChange={(e) => setDefaultBranch(e.target.value)}
-                disabled={testDataOn}
               />
             </label>
           </div>
@@ -531,7 +510,7 @@ function ProjectRow({
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => void save()}
-              disabled={saving || testDataOn}
+              disabled={saving}
             >
               {saving ? '…' : 'Save'}
             </button>
@@ -540,7 +519,7 @@ function ProjectRow({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => void setArchived(false)}
-                disabled={saving || testDataOn}
+                disabled={saving}
               >
                 Restore
               </button>
@@ -549,14 +528,14 @@ function ProjectRow({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => void setArchived(true)}
-                disabled={saving || testDataOn}
+                disabled={saving}
               >
                 Archive
               </button>
             )}
             {message ? <span className="project-save-msg">{message}</span> : null}
           </div>
-          {expanded && !testDataOn ? <ProjectAccessEditor projectId={initial.id} /> : null}
+          {expanded ? <ProjectAccessEditor projectId={initial.id} /> : null}
         </>
       ) : null}
     </>
@@ -568,7 +547,6 @@ function ProjectSection({
   label,
   items,
   muted,
-  testDataOn,
   onSaved,
   onReorder,
   emptyMessage,
@@ -579,7 +557,6 @@ function ProjectSection({
   label: string;
   items: Project[];
   muted?: boolean;
-  testDataOn: boolean;
   onSaved: () => void;
   onReorder: (next: Project[]) => void;
   emptyMessage?: string;
@@ -624,9 +601,8 @@ function ProjectSection({
                   <button
                     type="button"
                     className="project-grab"
-                    draggable={!testDataOn}
+                    draggable
                     aria-label={`Reorder ${project.name}`}
-                    disabled={testDataOn}
                     onClick={(event) => event.stopPropagation()}
                     onDragStart={(event) => {
                       draggingId.current = project.id;
@@ -663,7 +639,7 @@ function ProjectSection({
                         Origin idea {project.origin_idea_short_id}
                       </a>
                     ) : null}
-                    {collections.length > 0 && !testDataOn ? (
+                    {collections.length > 0 ? (
                       <div className="collection-toggles">
                         {collections.map((collection) => {
                           const included = collection.project_ids.includes(project.id);
@@ -690,7 +666,6 @@ function ProjectSection({
                 >
                   <ProjectRow
                     project={project}
-                    testDataOn={testDataOn}
                     onSaved={onSaved}
                     archived={muted}
                     expanded={expanded}
@@ -707,11 +682,9 @@ function ProjectSection({
 
 export function ProjectsClient() {
   const person = useSessionPerson();
-  const { useTestData: testDataOn } = useTestData();
   const { data, loading, refresh } = useJsonFetch<{ projects: Project[] }>(
     '/api/projects?include_archived=1',
     0,
-    !testDataOn,
   );
   const { active, collections, loaded: collectionsLoaded, refresh: refreshCollections, toggleProject } = useCollections();
   const [createOpen, setCreateOpen] = useState(false);
@@ -724,11 +697,11 @@ export function ProjectsClient() {
     setOrdered(null);
   }, [data, active?.id]);
 
-  const allProjects = testDataOn ? TEST_PROJECTS : (ordered ?? data?.projects ?? []);
+  const allProjects = ordered ?? data?.projects ?? [];
   const visibleProjects = useMemo(() => {
-    if (testDataOn || ordered || !active) return allProjects;
+    if (ordered || !active) return allProjects;
     return projectsInCollection(allProjects, active);
-  }, [active, allProjects, ordered, testDataOn]);
+  }, [active, allProjects, ordered]);
   const activeProjects = useMemo(() => visibleProjects.filter((p) => !p.archived), [visibleProjects]);
   const archivedProjects = useMemo(() => visibleProjects.filter((p) => p.archived), [visibleProjects]);
 
@@ -752,7 +725,6 @@ export function ProjectsClient() {
       const nextAll = placeSection(visibleProjects, nextSection);
       setOrdered(nextAll);
       setReorderError(null);
-      if (testDataOn) return;
       try {
         // D-005
         const url = active ? `/api/collections/${encodeURIComponent(active.id)}/order` : '/api/projects/order';
@@ -770,7 +742,7 @@ export function ProjectsClient() {
         setReorderError(err instanceof Error ? err.message : 'Failed to reorder projects');
       }
     },
-    [active, refresh, refreshCollections, testDataOn, visibleProjects],
+    [active, refresh, refreshCollections, visibleProjects],
   );
 
   return (
@@ -782,26 +754,24 @@ export function ProjectsClient() {
             the New Thread form. Projects without a repo cannot spawn threads yet.
           </p>
           <div className="projects-page-actions">
-            {testDataOn ? null : (
-              // D-006
-              <button type="button" className="btn" onClick={() => setCollectionsOpen(true)}>
-                Collections
-              </button>
-            )}
-            {person?.canCreateProject || testDataOn ? (
+            {/* D-006 */}
+            <button type="button" className="btn" onClick={() => setCollectionsOpen(true)}>
+              Collections
+            </button>
+            {person?.canCreateProject ? (
               <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
                 New project
               </button>
             ) : null}
           </div>
         </div>
-        {!testDataOn && collectionsLoaded && collections.length === 0 ? (
+        {collectionsLoaded && collections.length === 0 ? (
           <p className="form-help">Open Collections to create one, then press its name on a project.</p>
         ) : null}
         {collectionError ? <p className="form-error">{collectionError}</p> : null}
         {reorderError ? <p className="modal-error">{reorderError}</p> : null}
 
-        {loading && allProjects.length === 0 && !testDataOn ? (
+        {loading && allProjects.length === 0 ? (
           <p className="empty-state">Loading projects…</p>
         ) : (
           <div className="projects-page">
@@ -809,17 +779,14 @@ export function ProjectsClient() {
               id="active-projects-heading"
               label="Active"
               items={activeProjects}
-              testDataOn={testDataOn}
               onSaved={saved}
               onReorder={(next) => void handleReorder(next)}
-              collections={testDataOn ? [] : collections}
+              collections={collections}
               onToggle={handleToggle}
               emptyMessage={
-                testDataOn
-                  ? undefined
-                  : active
-                    ? `No projects in ${active.name}. Choose All and press the collection name on a project.`
-                    : 'No projects yet. Create one to use in New Thread.'
+                active
+                  ? `No projects in ${active.name}. Choose All and press the collection name on a project.`
+                  : 'No projects yet. Create one to use in New Thread.'
               }
             />
             <ProjectSection
@@ -827,10 +794,9 @@ export function ProjectsClient() {
               label="Archived"
               items={archivedProjects}
               muted
-              testDataOn={testDataOn}
               onSaved={saved}
               onReorder={(next) => void handleReorder(next)}
-              collections={testDataOn ? [] : collections}
+              collections={collections}
               onToggle={handleToggle}
               emptyMessage="Archived projects are hidden from New Thread."
             />
@@ -843,7 +809,6 @@ export function ProjectsClient() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreated={saved}
-        testDataOn={testDataOn}
       />
       <CollectionsModal open={collectionsOpen} onClose={() => setCollectionsOpen(false)} />
     </AppShell>

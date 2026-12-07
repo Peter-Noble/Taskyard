@@ -3,11 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
-import { TestDataToggle } from '@/components/test-data-toggle';
 import { useSessionPerson } from '@/components/providers';
 import { useCollections } from '@/components/collection-provider';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
-import { useTestData as useTestDataContext } from '@/lib/hooks/use-test-data';
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -36,10 +34,8 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
   const pathname = usePathname();
   const person = useSessionPerson();
   const { collections, activeId, select } = useCollections();
-  const { useTestData: testDataOn } = useTestDataContext();
   const internalAccess = person?.internalAccess === true;
   const showWorkspaceControls = internalAccess && pathname !== '/tickets';
-  const avatarSrc = showWorkspaceControls && testDataOn ? '/user-avatar-test.png' : '/user-avatar.svg';
 
   const tickets = { href: '/tickets', label: 'Tickets' };
   const nav = internalAccess ? [
@@ -79,7 +75,6 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
         {pageTitle ? <p className="page-title">{pageTitle}</p> : null}
         <div className="header-actions">
           {actions}
-          {showWorkspaceControls ? <TestDataToggle /> : null}
           {showWorkspaceControls ? (
             <select
               className="form-select collection-switcher"
@@ -101,7 +96,7 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
               className="user-session"
               aria-label={`Signed in as ${person.displayName}`}
             >
-              <Image src={avatarSrc} alt="" width={32} height={32} />
+              <Image src="/user-avatar.svg" alt="" width={32} height={32} />
               <span className="user-session-name">{person.displayName}</span>
             </Link>
           ) : null}

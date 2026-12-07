@@ -653,21 +653,22 @@ RustDesk and in-VM remote desktop are **out of scope**. Flow:
 | Route | Component | Role |
 |-------|-----------|------|
 | `/` | redirect | Redirects to `/overview` |
-| `/overview` | `OverviewClient` | Launcher / high-level summary (design entry screen) |
+| `/overview` | `OverviewPage` | Overview sections with empty states |
 | `/dashboard` | `DashboardClient` | Primary operator surface — three-pane layout |
-| `/auto` | `AutoClient` | Automation rules UI (design scaffold; backend rules engine deferred) |
+| `/auto` | `AutoPage` | Automation rules empty state |
 | `/machines` | `MachinesClient` | Worker inventory, specs, port utilization bars |
 | `/threads/:id` | `ThreadDetailClient` | Dedicated thread detail + event terminal |
 
-Shared chrome: `AppShell` (nav, branding), `Providers` + `useTestData` (demo mode toggle).
+Shared chrome: `AppShell` (nav, branding), `Providers` (session and collection context).
 
 ### 10.2 Dashboard layout (v2)
 
 The v2 dashboard replaces the original single-grid dashboard with a **three-pane operator console**:
 
-- **Left — `MachineDock` / `ThreadRailAside`:** online machines as tiles with 4-cell load meters; thread rail with active threads and an inline **thread history** section (replaces the original standalone `/history` route).
-- **Center — `ChatStream` or `TaskDetailPane`:** live agent output via SSE when connected to real data; task-detail view when a dashboard task is selected (task rail data from `lib/dashboard-tasks.ts` — design mock, not persisted server-side yet).
-- **Right — `TaskRail`:** project task list with statuses, attachments, and “mark ready for agent” affordances from the design export.
+- **Left — `LiveTaskRail`:** project tasks with subtasks and downstream dependencies.
+- **Center — `ChatStream` or `LiveTaskDetail`:** live agent output via SSE or detail for the selected task.
+- **Right — `ThreadRailAside`:** active threads and thread history.
+- **Bottom — `MachineDock`:** worker status and load.
 
 **New Thread:** `NewThreadModal` — fetches `/api/projects`, `/api/agents`, `/api/machines`; posts to `/api/threads`.
 
@@ -678,20 +679,16 @@ The v2 dashboard replaces the original single-grid dashboard with a **three-pane
 - Metadata sidebar: project, branch, machine, web preview link, **artifacts** list (when present).
 - Actions: Kill (running), Close (completed/error).
 
-### 10.4 Test-data mode (dev / UI testing without live stack)
+### 10.4 UI testing
 
-- **`TestDataToggle`** in the shell toggles `useTestData`.
-- When on, pages read from `lib/test-data/fixtures.ts` instead of API routes — no hub, worker, SmolVM, or SQLite writes required.
-- Demo thread IDs are namespaced (`isDemoThreadId`) so toggling off never sends live API calls for fixture rows.
-- Intended for design QA and future **automated UI tests** (see §15); not a substitute for integration tests against the real API.
+Use mocked API responses for component tests and an isolated test server for browser smoke tests.
 
 ### 10.5 Remaining UI work (post–v2 import)
 
 - [ ] Validate responsive layout against the v2 viewport matrix (360px → 1920px); fix horizontal overflow.
-- [ ] Wire dashboard **task rail** to real backend data (or explicitly defer and hide in v1).
 - [ ] **`/auto` rules engine** — currently design-only; needs API + persistence or removal from nav until ready.
 - [ ] Dedicated **`/history`** archive page with search (optional — history is partially inline in the thread rail).
-- [ ] Live E2E smoke: create thread from modal → SSE updates on `/dashboard` and `/threads/:id` with test-data off.
+- [ ] Live E2E smoke: create thread from modal → SSE updates on `/dashboard` and `/threads/:id`.
 - [ ] Touch targets (min 44px) audit on primary actions.
 - [ ] **SmolVM UI:** remove RustDesk port chips; add artifact download section; update design fixtures (dashboard/overview copy still references RustDesk).
 
@@ -777,11 +774,10 @@ Using `ink` (React for terminals):
 - [x] Real-time event stream via SSE (`useEventStream`, `EventTerminal`, `ChatStream`).
 - [x] Thread detail page with event filtering and kill/close actions.
 - [x] Machine list page with port utilization bars.
-- [x] Three-pane dashboard (`MachineDock`, `TaskRail`, center chat/task pane).
-- [x] Test-data mode for UI development without live backend (`fixtures.ts`, `TestDataToggle`).
+- [x] Three-pane dashboard (`MachineDock`, `LiveTaskRail`, center chat/task pane).
 - [x] Web / RustDesk port chips on thread detail (RustDesk **to be removed** in Phase 6).
 - [ ] Responsive viewport validation (see §10.5).
-- [ ] Live UI smoke test with test-data off (document in README).
+- [ ] Live UI smoke test (document in README).
 - [ ] Decide fate of `/auto` and dashboard task rail (wire up or defer).
 
 ### Phase 5: Multi-Machine & TUI (Days 15–17)
@@ -852,8 +848,8 @@ Goal: **high confidence without AI spend or production DB risk.** See §15 for a
 - [ ] SSE: emit synthetic events, assert client parser in `useEventStream` logic (extract pure function for testability).
 
 **Phase 8d — UI tests (Day 26)**
-- [ ] React Testing Library + **`useTestData` on** — dashboard, thread detail, machines, modal open/submit (fetch mocked).
-- [ ] Optional Playwright smoke with test-data off against **`taskyard test-server`** (ephemeral port + temp DB + mock hub) — create thread, see SSE row appear.
+- [ ] React Testing Library — dashboard, thread detail, machines, modal open/submit (fetch mocked).
+- [ ] Optional Playwright smoke against **`taskyard test-server`** (ephemeral port + temp DB + mock hub) — create thread, see SSE row appear.
 
 **Phase 8e — Opt-in sandbox E2E (not default in CI)**
 - [ ] `pnpm test:e2e:sandbox` — real worker + **`agents/stub`** in SmolVM; asserts event rows in temp DB.
@@ -893,7 +889,7 @@ Goal: **high confidence without AI spend or production DB risk.** See §15 for a
 | Approval flow | v1: autonomous (kill switch only) |
 | ZED integration | v2 (TUI or ACP) |
 | History storage | Append-only event stream in SQLite; closed threads also listed inline in dashboard thread rail (v2) |
-| Web UI design | v2 HTML/CSS export → Next.js App Router; test-data fixtures for offline UI |
+| Web UI design | v2 HTML/CSS export → Next.js App Router |
 | Test runner | Vitest (unit + integration + UI); Playwright optional for full-browser smoke |
 | Test isolation | `TASKYARD_DB_PATH` → temp/` :memory:` only; `agents/stub` for zero-token worker tests |
 | Env var registry | `.env` file at repo root with commented placeholders for all variables |
@@ -957,7 +953,7 @@ Call `assertSafeTestEnv()` from a Vitest `setupFiles` entry loaded by every proj
      │  Unit (Vitest)                                     │  pure logic, mocked I/O
      └─────────────────────────┬─────────────────────────┘
      ┌─────────────────────────┴─────────────────────────┐
-     │  UI (RTL + fixtures / Playwright smoke)            │  test-data mode or test-server
+     │  UI (RTL + fixtures / Playwright smoke)            │  mocked API or test-server
      └───────────────────────────────────────────────────┘
 ```
 
