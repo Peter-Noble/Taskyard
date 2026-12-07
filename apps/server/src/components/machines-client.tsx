@@ -2,9 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { useTestData } from '@/lib/hooks/use-test-data';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
-import { TEST_MACHINES } from '@/lib/test-data/fixtures';
 import type { Machine, SchedulingMode, UpdateMachineRequest } from '@taskyard/protocol';
 
 type MachineRow = Machine & { port_utilization?: { used: number; total: number } };
@@ -30,11 +28,9 @@ function formatHardware(m: MachineRow): string {
 
 function MachinePolicyRow({
   machine: initial,
-  testDataOn,
   onSaved,
 }: {
   machine: MachineRow;
-  testDataOn: boolean;
   onSaved: () => void;
 }) {
   const [schedulingMode, setSchedulingMode] = useState<SchedulingMode>(
@@ -49,10 +45,6 @@ function MachinePolicyRow({
   const [message, setMessage] = useState<string | null>(null);
 
   const save = useCallback(async () => {
-    if (testDataOn) {
-      setMessage('Disabled in test-data mode');
-      return;
-    }
     setSaving(true);
     setMessage(null);
     const body: UpdateMachineRequest = {
@@ -77,7 +69,6 @@ function MachinePolicyRow({
       setSaving(false);
     }
   }, [
-    testDataOn,
     schedulingMode,
     pool,
     maxThreads,
@@ -114,7 +105,6 @@ function MachinePolicyRow({
           className="form-select form-select-compact"
           value={schedulingMode}
           onChange={(e) => setSchedulingMode(e.target.value as SchedulingMode)}
-          disabled={testDataOn}
         >
           <option value="auto">Auto</option>
           <option value="manual_only">Manual only</option>
@@ -127,7 +117,6 @@ function MachinePolicyRow({
           className="form-input form-input-compact spec-mono"
           value={pool}
           onChange={(e) => setPool(e.target.value)}
-          disabled={testDataOn}
         />
       </td>
       <td data-label="Max threads">
@@ -138,7 +127,6 @@ function MachinePolicyRow({
           placeholder="∞"
           value={maxThreads}
           onChange={(e) => setMaxThreads(e.target.value)}
-          disabled={testDataOn}
         />
       </td>
       <td data-label="Priority">
@@ -147,7 +135,6 @@ function MachinePolicyRow({
           className="form-input form-input-compact"
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
-          disabled={testDataOn}
         />
       </td>
       <td data-label="Ports">
@@ -161,7 +148,7 @@ function MachinePolicyRow({
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={() => void save()}
-          disabled={saving || testDataOn}
+          disabled={saving}
         >
           {saving ? '…' : 'Save'}
         </button>
@@ -176,13 +163,10 @@ function MachinePolicyRow({
 }
 
 export function MachinesClient() {
-  const { useTestData: testDataOn } = useTestData();
   const { data, loading, refresh } = useJsonFetch<{ machines: MachineRow[] }>(
     '/api/machines',
-    5000,
-    !testDataOn,
   );
-  const machines = testDataOn ? TEST_MACHINES : (data?.machines ?? []);
+  const machines = data?.machines ?? [];
 
   return (
     <AppShell>
@@ -194,7 +178,7 @@ export function MachinesClient() {
           explicitly.
         </p>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          {loading && machines.length === 0 && !testDataOn ? (
+          {loading && machines.length === 0 ? (
             <p className="empty-state">Loading machines…</p>
           ) : machines.length === 0 ? (
             <p className="empty-state">
@@ -222,7 +206,6 @@ export function MachinesClient() {
                   <MachinePolicyRow
                     key={m.id}
                     machine={m}
-                    testDataOn={testDataOn}
                     onSaved={() => void refresh()}
                   />
                 ))}

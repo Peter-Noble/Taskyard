@@ -91,7 +91,7 @@ Activity log (append-only): status changes, comments (actor = `user` \| `agent` 
 | POST | `/api/tasks/:id/comments` | Add comment |
 | POST | `/api/threads` | Accept optional `task_id`; seed prompt from task if prompt omitted |
 
-Replace dashboard fixture reads with these APIs when `useTestData` is off. With test-data on, fixtures may remain.
+The dashboard loads tasks through these APIs.
 
 ### 4.3 CLI (`taskyard task`)
 

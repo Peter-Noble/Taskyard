@@ -10,8 +10,6 @@ import { ThreadFollowUp, canSendFollowUp } from '@/components/thread-follow-up';
 import { ChatMessage as ChatMessageView } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 
-import type { TestChatFixture } from '@/lib/test-data/fixtures';
-
 type ChatMessage = {
   role: 'user' | 'assistant' | 'system';
   text: string;
@@ -72,36 +70,25 @@ function roleLabel(role: ChatMessage['role']): string {
 type ChatStreamProps = {
   thread: Thread;
   events: ThreadEvent[];
-  demoChat?: TestChatFixture | null;
-  /** When false, follow-up and resolve widgets are disabled (test-data demo). */
-  liveMode?: boolean;
 };
 
-export function ChatStream({ thread, events, demoChat, liveMode = true }: ChatStreamProps) {
+export function ChatStream({ thread, events }: ChatStreamProps) {
   const endRef = useRef<HTMLDivElement>(null);
   const [dismissedRequestId, setDismissedRequestId] = useState<string | null>(null);
 
-  const messages = demoChat ? demoChat.messages : buildMessages(thread, events);
-  const demoWaiting = demoChat ? demoChat.waiting : false;
-  const waitingPrompt =
-    demoChat?.waitingPrompt ??
-    (thread.status === 'paused'
-      ? 'Agent is paused — reply to continue or answer the prompt below.'
-      : '');
+  const messages = buildMessages(thread, events);
 
   const pending = useMemo(() => {
-    if (demoChat || !liveMode) return null;
     const found = extractPendingInteraction(events);
     if (!found || found.request_id === dismissedRequestId) return null;
     return found;
-  }, [events, demoChat, liveMode, dismissedRequestId]);
+  }, [events, dismissedRequestId]);
 
-  const showFollowUp = liveMode && canSendFollowUp(thread.status);
-  const showDemoWaiting = demoWaiting && !liveMode;
+  const showFollowUp = canSendFollowUp(thread.status);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, pending, showFollowUp, showDemoWaiting]);
+  }, [messages.length, pending, showFollowUp]);
 
   return (
     <div className="chat-thread" role="log" aria-live="polite" aria-label="Thread conversation">
@@ -125,24 +112,7 @@ export function ChatStream({ thread, events, demoChat, liveMode = true }: ChatSt
         />
       ) : null}
 
-      {showDemoWaiting ? (
-        <div className="chat-waiting" role="status">
-          <p className="chat-waiting-label">Waiting for your input</p>
-          <p className="chat-waiting-prompt">{waitingPrompt}</p>
-          <div className="chat-compose">
-            <input
-              type="text"
-              className="chat-compose-input"
-              placeholder="Reply to agent…"
-              aria-label="Reply to agent"
-              disabled
-            />
-            <button type="button" className="btn btn-primary chat-compose-send" disabled>
-              Send
-            </button>
-          </div>
-        </div>
-      ) : showFollowUp ? (
+      {showFollowUp ? (
         <footer className="chat-compose-footer">
           <ThreadFollowUp threadId={thread.id} status={thread.status} />
         </footer>

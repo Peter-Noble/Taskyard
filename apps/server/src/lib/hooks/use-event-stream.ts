@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ThreadEvent } from '@taskyard/protocol';
 
-export function useEventStream(threadId: string | null, enabled = true) {
+export function useEventStream(threadId: string | null) {
   const [events, setEvents] = useState<ThreadEvent[]>([]);
   const lastIdRef = useRef(0);
 
   useEffect(() => {
-    if (!threadId || !enabled) {
+    if (!threadId) {
       setEvents([]);
       lastIdRef.current = 0;
       return;
@@ -62,7 +62,7 @@ export function useEventStream(threadId: string | null, enabled = true) {
       cancelled = true;
       source?.close();
     };
-  }, [threadId, enabled]);
+  }, [threadId]);
 
   return events;
 }

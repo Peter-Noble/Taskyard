@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import { TestDataProvider } from '@/lib/hooks/use-test-data';
 import { CollectionProvider } from '@/components/collection-provider';
 import type { SessionPerson } from '@/lib/web-session';
 
@@ -23,7 +22,7 @@ export function Providers({
   return (
     <SessionContext.Provider value={person}>
       <CollectionProvider initialId={collectionId} enabled={person?.internalAccess === true}>
-        <TestDataProvider>{children}</TestDataProvider>
+        {children}
       </CollectionProvider>
     </SessionContext.Provider>
   );

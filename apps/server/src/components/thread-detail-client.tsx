@@ -10,7 +10,6 @@ import { PendingInteractionWidget } from '@/components/pending-interaction-widge
 import { ThreadFollowUp, canSendFollowUp } from '@/components/thread-follow-up';
 import { useEventStream } from '@/lib/hooks/use-event-stream';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
-import { useTestData } from '@/lib/hooks/use-test-data';
 import {
   type EventFilter,
   formatAgentLabel,
@@ -18,24 +17,14 @@ import {
   threadTitle,
 } from '@/lib/format-ui';
 import { extractPendingInteraction } from '@/lib/pending-interaction';
-import { TEST_MACHINES, getTestThreadDetail } from '@/lib/test-data/fixtures';
 
 type ThreadDetailClientProps = {
-  initialThread?: ThreadDetail;
-  demoThreadId?: string;
+  initialThread: ThreadDetail;
 };
 
-export function ThreadDetailClient({ initialThread, demoThreadId }: ThreadDetailClientProps) {
+export function ThreadDetailClient({ initialThread }: ThreadDetailClientProps) {
   const router = useRouter();
-  const { useTestData: testDataOn, hydrated } = useTestData();
-  const isDemo = Boolean(demoThreadId);
-
-  const demoThread = useMemo(
-    () => (demoThreadId ? getTestThreadDetail(demoThreadId) : null),
-    [demoThreadId],
-  );
-
-  const [thread, setThread] = useState<ThreadDetail | null>(initialThread ?? demoThread);
+  const [thread, setThread] = useState(initialThread);
   const [filter, setFilter] = useState<EventFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -43,48 +32,29 @@ export function ThreadDetailClient({ initialThread, demoThreadId }: ThreadDetail
   const [dismissedRequestId, setDismissedRequestId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isDemo && hydrated) {
-      setThread(testDataOn ? getTestThreadDetail(demoThreadId!) : null);
-    } else if (initialThread) {
-      setThread(initialThread);
-    }
-  }, [isDemo, demoThreadId, testDataOn, hydrated, initialThread]);
+    setThread(initialThread);
+  }, [initialThread]);
 
-  const useLiveEvents = Boolean(thread?.id) && !isDemo;
-  const events = useEventStream(thread?.id ?? null, useLiveEvents);
-
-  const { data: machinesData } = useJsonFetch<{ machines: Machine[] }>(
-    '/api/machines',
-    10000,
-    !isDemo && !testDataOn,
-  );
-
-  const machineIp = useMemo(() => {
-    if (!thread?.machine_id) return null;
-    if (isDemo || testDataOn) {
-      return TEST_MACHINES.find((m) => m.id === thread.machine_id)?.ip_address ?? null;
-    }
-    return machinesData?.machines.find((m) => m.id === thread.machine_id)?.ip_address ?? null;
-  }, [machinesData, thread?.machine_id, isDemo, testDataOn]);
+  const events = useEventStream(thread.id);
+  const { data: machinesData } = useJsonFetch<{ machines: Machine[] }>('/api/machines', 10000);
+  const machineIp = machinesData?.machines.find((machine) => machine.id === thread.machine_id)?.ip_address ?? null;
 
   const refreshThread = useCallback(async () => {
-    if (!thread || isDemo) return;
     const res = await fetch(`/api/threads/${thread.id}`);
     if (res.ok) {
       const data = await res.json();
       setThread(data.thread);
     }
-  }, [thread, isDemo]);
+  }, [thread.id]);
 
   async function runAction(action: 'kill' | 'close') {
-    if (!thread || isDemo) return;
     setActing(true);
     setActionError(null);
     try {
       const res = await fetch(`/api/threads/${thread.id}/${action}`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `${action} failed`);
-      setThread((prev) => (prev ? { ...prev, ...data.thread, events: prev.events } : prev));
+      setThread((prev) => ({ ...prev, ...data.thread, events: prev.events }));
       await refreshThread();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : `${action} failed`);
@@ -93,61 +63,25 @@ export function ThreadDetailClient({ initialThread, demoThreadId }: ThreadDetail
     }
   }
 
-  const terminalEvents = isDemo ? (thread?.events ?? []) : events.length ? events : (thread?.events ?? []);
+  const terminalEvents = events.length ? events : thread.events;
 
   const pending = useMemo(() => {
-    if (isDemo || !thread) return null;
     const found = extractPendingInteraction(terminalEvents);
     if (!found || found.request_id === dismissedRequestId) return null;
     return found;
-  }, [terminalEvents, isDemo, thread, dismissedRequestId]);
+  }, [terminalEvents, dismissedRequestId]);
 
-  if (!hydrated) {
-    return (
-      <AppShell pageTitle="Thread">
-        <div className="main-padded">
-          <p className="empty-state">Loading…</p>
-        </div>
-      </AppShell>
-    );
-  }
-
-  if (isDemo && !testDataOn) {
-    return (
-      <AppShell pageTitle="Thread">
-        <div className="main-padded">
-          <p className="empty-state">
-            This is a demo thread. Turn on <strong>Test data</strong> in the header to view it.
-          </p>
-          <button type="button" className="btn btn-ghost" onClick={() => router.push('/dashboard')}>
-            Back to dashboard
-          </button>
-        </div>
-      </AppShell>
-    );
-  }
-
-  if (!thread) {
-    return (
-      <AppShell pageTitle="Thread">
-        <div className="main-padded">
-          <p className="empty-state">Thread not found.</p>
-        </div>
-      </AppShell>
-    );
-  }
-
-  const canKill = !isDemo && ['pending', 'spawning', 'running', 'paused'].includes(thread.status);
-  const canClose = !isDemo && ['completed', 'error'].includes(thread.status);
+  const canKill = ['pending', 'spawning', 'running', 'paused'].includes(thread.status);
+  const canClose = ['completed', 'error'].includes(thread.status);
   const webUrl = thread.web_port && machineIp ? `http://${machineIp}:${thread.web_port}` : null;
-  const showFollowUp = !isDemo && canSendFollowUp(thread.status);
+  const showFollowUp = canSendFollowUp(thread.status);
 
   return (
     <AppShell
       pageTitle={threadTitle(thread)}
       actions={
         <>
-          <button type="button" className="btn btn-primary" onClick={() => setModalOpen(true)} disabled={isDemo}>
+          <button type="button" className="btn btn-primary" onClick={() => setModalOpen(true)}>
             New Thread
           </button>
         </>

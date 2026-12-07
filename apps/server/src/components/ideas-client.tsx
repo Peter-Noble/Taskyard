@@ -6,7 +6,6 @@ import type { Idea, IdeaDetail, PromoteIdeaResponse, SearchResult } from '@tasky
 import { AppShell } from '@/components/app-shell';
 import { SearchDialog } from '@/components/search-dialog';
 import { useCollections } from '@/components/collection-provider';
-import { useTestData } from '@/lib/hooks/use-test-data';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import {
@@ -32,7 +31,6 @@ export function IdeasClient({
   initialIdeaId: string | null;
 }) {
   const { active, collections, select } = useCollections();
-  const { useTestData: testDataOn } = useTestData();
   const person = useSessionPerson();
   const [filter, setFilter] = useState(defaultIdeaRailFilter);
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -75,11 +73,6 @@ export function IdeasClient({
   }
 
   const loadIdeas = useCallback(async () => {
-    if (testDataOn) {
-      setIdeas([]);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -96,19 +89,19 @@ export function IdeasClient({
     } finally {
       setLoading(false);
     }
-  }, [active, initialIdeaId, loadDetail, selected, testDataOn]);
+  }, [active, initialIdeaId, loadDetail, selected]);
 
   useEffect(() => {
     void loadIdeas();
-  }, [active?.id, testDataOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (initialIdeaId && !testDataOn) {
+    if (initialIdeaId) {
       void loadDetail(initialIdeaId).catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Failed to load idea');
       });
     }
-  }, [initialIdeaId, loadDetail, testDataOn]);
+  }, [initialIdeaId, loadDetail]);
 
   useEffect(() => {
     if (!selected) return;
@@ -252,7 +245,6 @@ export function IdeasClient({
           entity="idea"
           scopeId={active?.id ?? null}
           scopeLabel={active?.name ?? 'All collections'}
-          disabled={testDataOn}
           onSelect={handleSearchSelect}
         />
       )}
@@ -286,7 +278,6 @@ export function IdeasClient({
             <button
               type="button"
               className="btn btn-primary btn-rail-new"
-              disabled={testDataOn}
               onClick={() => {
                 setNewCollections(active ? [active.id] : []);
                 setCreateOpen(true);
@@ -299,7 +290,7 @@ export function IdeasClient({
             {loading ? <p className="empty-state">Loading ideas…</p> : null}
             {!loading && visibleIdeas.length === 0 ? (
               <p className="empty-state">
-                {testDataOn ? 'Ideas are unavailable in test-data mode.' : `No ideas match the current filters${active ? ` in ${active.name}` : ''}.`}
+                {`No ideas match the current filters${active ? ` in ${active.name}` : ''}.`}
               </p>
             ) : null}
             <ul className="discussion-list">
