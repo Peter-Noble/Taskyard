@@ -60,7 +60,7 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
   return (
     <div className="app-shell">
       <header className="top-header">
-        <Link href={internalAccess ? '/overview' : '/tickets'} className="header-brand">
+        <Link href={internalAccess ? '/overview' : '/tickets'} className="header-brand" aria-label="Taskyard">
           <span className="brand-mark">
             <Image src="/brand-logo.png" alt="" width={28} height={28} />
           </span>
