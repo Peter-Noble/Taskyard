@@ -47,6 +47,10 @@ Before you stop, write the task back:
 Completing a task writes its decisions into `.taskyard/decisions.md`, next to `project.json`. Both files are committed with the repo. `taskyard sync` refreshes the decision file from the server.
 <!-- taskyard:end -->
 
+## Images in the CLI
+
+When sharing a screenshot or other image in a CLI reply, give its absolute local file path as plain text on its own line. Do not embed the image or hide the path behind a Markdown link.
+
 ## UI prototypes
 
 When a person asks for design prototypes or UI options to pick from, host them on the running app (`pnpm dev:server`), not as static HTML under `design/`. Use a query param on the real screen, e.g. `/dashboard?ta-35-design=A`. See `design/PROTOTYPES.md`.
