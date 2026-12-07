@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { TICKET_STATUSES, TICKET_TYPES, type TaskPriority, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
@@ -29,19 +29,26 @@ async function saveTicket(url: string, method: 'POST' | 'PATCH', input?: object)
 
 export function TicketsClient({ projects }: { projects: TicketProject[] }) {
   const params = useSearchParams();
-  const projectId = params.get('project');
+  const projectId = params.get('project') ?? projects[0]?.id;
   const ticketId = params.get('ticket');
   const project = projects.find((item) => item.id === projectId);
-  return <TicketWorkspace key={projectId} projects={projects} project={project} ticketId={ticketId} />;
+  return (
+    <TicketWorkspace
+      key={projectId}
+      projects={projects}
+      project={project}
+      ticketId={ticketId}
+      creating={!ticketId && params.get('new') === '1'}
+    />
+  );
 }
 
-function TicketWorkspace({ projects, project, ticketId }: {
+function TicketWorkspace({ projects, project, ticketId, creating }: {
   projects: TicketProject[];
   project?: TicketProject;
   ticketId: string | null;
+  creating: boolean;
 }) {
-  const [creating, setCreating] = useState(false);
-  const [detailOpen, setDetailOpen] = useState(Boolean(ticketId));
   const [filter, setFilter] = useState(defaultTicketRailFilter);
   const { data, loading, error, refresh } = useJsonFetch<{ tickets: Ticket[] }>(
     '/api/tickets?project_id=' + encodeURIComponent(project?.id ?? ''),
@@ -49,7 +56,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
     Boolean(project),
   );
   const visibleTickets = data?.tickets.filter((ticket) => ticketPassesRailFilter(ticket, filter)) ?? [];
-  const firstTicketId = visibleTickets[0]?.id;
+  const selectedTicketId = ticketId ?? visibleTickets[0]?.id;
   const emptyProject = Boolean(project && !error && data?.tickets.length === 0);
   const noMatches = Boolean(!error && data?.tickets.length && !visibleTickets.length);
   const selectionPrompt = noMatches
@@ -57,14 +64,6 @@ function TicketWorkspace({ projects, project, ticketId }: {
     : project
       ? 'Choose a ticket from the rail or submit a new one.'
       : projects.length ? 'Choose a project with ticket access.' : 'You have no projects with ticket access yet.';
-  useEffect(() => {
-    if (!project || !firstTicketId || ticketId) return;
-    const current = new URLSearchParams(window.location.search);
-    if (current.get('project') === project.id && !current.has('ticket')) {
-      window.history.replaceState(null, '', ticketsHref(project.id, firstTicketId));
-    }
-  }, [project, firstTicketId, ticketId]);
-
   function selectTicket(projectId: string, nextTicketId?: string) {
     const href = ticketsHref(projectId, nextTicketId);
     if (href !== window.location.pathname + window.location.search) {
@@ -83,14 +82,12 @@ function TicketWorkspace({ projects, project, ticketId }: {
           onSelect={(result) => {
             if (result.type !== 'ticket') return;
             if (!visibleTickets.some(({ id }) => id === result.id)) setFilter(defaultTicketRailFilter());
-            setCreating(false);
-            setDetailOpen(true);
             selectTicket(result.project_id, result.id);
           }}
         />
       )}
     >
-      <DiscussionWorkspace listLabel="Tickets" detailOpen={detailOpen} onDetailChange={setDetailOpen}>
+      <DiscussionWorkspace detailOpen={Boolean(ticketId || creating)}>
         <aside className="discussion-rail ticket-rail" aria-label="Project tickets">
           <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
             <span className="task-rail-head-label">Tickets</span>
@@ -113,8 +110,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
               className="btn btn-primary btn-rail-new"
               disabled={!project}
               onClick={() => {
-                setCreating(true);
-                setDetailOpen(true);
+                if (project && !creating) window.history.pushState(null, '', `${ticketsHref(project.id)}&new=1`);
               }}
             >
               New ticket
@@ -136,8 +132,6 @@ function TicketWorkspace({ projects, project, ticketId }: {
                       aria-current={ticketId === ticket.id ? 'page' : undefined}
                       onNavigate={(event) => {
                         event.preventDefault();
-                        setCreating(false);
-                        setDetailOpen(true);
                         selectTicket(project.id, ticket.id);
                       }}
                     >
@@ -161,20 +155,18 @@ function TicketWorkspace({ projects, project, ticketId }: {
             <NewTicketForm
               project={project}
               onCreated={async (ticket) => {
-                setCreating(false);
                 const current = new URLSearchParams(window.location.search);
-                if (window.location.pathname === '/tickets' && current.get('project') === project.id) {
-                  selectTicket(project.id, ticket.id);
-                  await refresh();
+                if (window.location.pathname === '/tickets' && current.get('project') === project.id && current.get('new') === '1') {
+                  window.history.replaceState(null, '', ticketsHref(project.id, ticket.id));
                 }
+                await refresh();
               }}
               onCancel={() => {
-                setCreating(false);
-                setDetailOpen(false);
+                window.history.replaceState(null, '', project.id === projects[0]?.id ? '/tickets' : ticketsHref(project.id));
               }}
             />
-          ) : project && ticketId && !loading && !emptyProject ? (
-            <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
+          ) : project && selectedTicketId && !loading && !emptyProject ? (
+            <TicketPanel key={selectedTicketId} id={selectedTicketId} project={project} onChanged={refresh} />
           ) : (
             <>
               <TicketHeader title={loading ? 'Loading tickets…' : emptyProject ? 'No tickets yet' : 'Select a ticket'} />

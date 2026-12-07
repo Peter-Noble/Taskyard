@@ -9,14 +9,6 @@ import {
 
 // Match the workspace layout breakpoint in taskyard.css.
 const COMPACT_WORKSPACE = '(max-width: 1023px)';
-const compactViews = [
-  { panel: 'tasks', label: 'Tasks' },
-  { panel: 'detail', label: 'Detail' },
-  { panel: 'threads', label: 'Threads' },
-  { panel: 'workers', label: 'Workers' },
-] as const;
-
-export type CompactPanel = (typeof compactViews)[number]['panel'];
 
 function subscribeToCompactLayout(onChange: () => void) {
   const media = window.matchMedia(COMPACT_WORKSPACE);
@@ -26,8 +18,7 @@ function subscribeToCompactLayout(onChange: () => void) {
 
 type WorkspaceSeamsProps = {
   initialPanels?: PanelVisibility;
-  compactPanel: CompactPanel;
-  onCompactPanelChange: (panel: CompactPanel) => void;
+  detailOpen: boolean;
   taskHead: ReactNode;
   taskBody: ReactNode;
   streamHead: ReactNode;
@@ -69,8 +60,7 @@ function OpenRail({
 
 export function WorkspaceSeams({
   initialPanels = DEFAULT_PANEL_VISIBILITY,
-  compactPanel,
-  onCompactPanelChange,
+  detailOpen,
   taskHead,
   taskBody,
   streamHead,
@@ -86,14 +76,14 @@ export function WorkspaceSeams({
     () => false,
   );
   const detail = useRef<HTMLElement>(null);
-  const previousCompactPanel = useRef(compactPanel);
+  const previousDetailOpen = useRef(detailOpen);
 
   useEffect(() => {
-    if (compact && compactPanel === 'detail' && previousCompactPanel.current !== 'detail') {
+    if (compact && detailOpen && !previousDetailOpen.current) {
       detail.current?.focus({ preventScroll: true });
     }
-    previousCompactPanel.current = compactPanel;
-  }, [compact, compactPanel]);
+    previousDetailOpen.current = detailOpen;
+  }, [compact, detailOpen]);
 
   function toggle(key: keyof PanelVisibility) {
     const next = { ...open, [key]: !open[key] };
@@ -102,20 +92,7 @@ export function WorkspaceSeams({
   }
 
   return (
-    <div className="workspace-seams" data-compact-panel={compactPanel}>
-      <div className="workspace-view-switcher" role="group" aria-label="Dashboard view">
-        {compactViews.map(({ panel, label }) => (
-          <button
-            key={panel}
-            type="button"
-            className="btn btn-ghost"
-            aria-pressed={compactPanel === panel}
-            onClick={() => onCompactPanelChange(panel)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="workspace-seams" data-detail-open={detailOpen}>
       <div className="workspace-seams-columns">
         {open.tasks || compact ? (
           <OpenRail side="tasks" head={taskHead} body={taskBody} onHide={() => toggle('tasks')} />
@@ -128,7 +105,7 @@ export function WorkspaceSeams({
           {streamHead ? <div className="workspace-slot-head">{streamHead}</div> : null}
           <div className="workspace-slot-body">{streamBody}</div>
         </section>
-        {open.threads || compact ? (
+        {open.threads ? (
           <OpenRail side="threads" head={threadHead} body={threadBody} onHide={() => toggle('threads')} />
         ) : (
           <button type="button" className="workspace-strip workspace-strip-right" onClick={() => toggle('threads')}>
@@ -136,7 +113,7 @@ export function WorkspaceSeams({
           </button>
         )}
       </div>
-      {open.workers || compact ? (
+      {open.workers ? (
         <div className="workspace-workers">
           <button
             type="button"
