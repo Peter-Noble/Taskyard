@@ -2669,6 +2669,23 @@ html:has(body.launcher-page) {
 }
 
 @media (max-width: 767px) {
+  html.ty-sandbox:has(.app-shell) {
+    --sandbox-banner-h: 20px;
+  }
+
+  html.ty-sandbox:has(.app-shell) body::before {
+    position: relative;
+    display: block;
+    left: auto;
+    height: var(--sandbox-banner-h);
+    transform: none;
+    text-align: center;
+  }
+
+  html.ty-sandbox .app-shell {
+    height: calc(100dvh - var(--sandbox-banner-h));
+  }
+
   .header-actions > .search-trigger,
   .header-actions .collection-switcher,
   .header-actions .user-session {
