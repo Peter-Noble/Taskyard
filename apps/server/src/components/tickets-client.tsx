@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { TICKET_STATUSES, TICKET_TYPES, type TaskPriority, type Ticket, type TicketDetail, type TicketProject } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
+import { DiscussionWorkspace } from '@/components/discussion-workspace';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { useSessionPerson } from '@/components/providers';
 import { SearchDialog } from '@/components/search-dialog';
@@ -40,6 +41,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
   ticketId: string | null;
 }) {
   const [creating, setCreating] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(Boolean(ticketId));
   const [filter, setFilter] = useState(defaultTicketRailFilter);
   const { data, loading, error, refresh } = useJsonFetch<{ tickets: Ticket[] }>(
     '/api/tickets?project_id=' + encodeURIComponent(project?.id ?? ''),
@@ -82,12 +84,13 @@ function TicketWorkspace({ projects, project, ticketId }: {
             if (result.type !== 'ticket') return;
             if (!visibleTickets.some(({ id }) => id === result.id)) setFilter(defaultTicketRailFilter());
             setCreating(false);
+            setDetailOpen(true);
             selectTicket(result.project_id, result.id);
           }}
         />
       )}
     >
-      <div className="discussion-workspace tickets-workspace">
+      <DiscussionWorkspace listLabel="Tickets" detailOpen={detailOpen} onDetailChange={setDetailOpen}>
         <aside className="discussion-rail ticket-rail" aria-label="Project tickets">
           <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
             <span className="task-rail-head-label">Tickets</span>
@@ -105,7 +108,15 @@ function TicketWorkspace({ projects, project, ticketId }: {
               </div>
             ) : null}
             {project ? <TicketRailFilterButton value={filter} onChange={setFilter} /> : null}
-            <button type="button" className="btn btn-primary btn-rail-new" disabled={!project} onClick={() => setCreating(true)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-rail-new"
+              disabled={!project}
+              onClick={() => {
+                setCreating(true);
+                setDetailOpen(true);
+              }}
+            >
               New ticket
             </button>
           </header>
@@ -126,6 +137,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
                       onNavigate={(event) => {
                         event.preventDefault();
                         setCreating(false);
+                        setDetailOpen(true);
                         selectTicket(project.id, ticket.id);
                       }}
                     >
@@ -144,7 +156,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
             ) : null}
           </div>
         </aside>
-        <section className="stream-panel discussion-panel" aria-label="Ticket detail">
+        <section className="stream-panel discussion-panel" aria-label="Ticket detail" tabIndex={-1}>
           {creating && project ? (
             <NewTicketForm
               project={project}
@@ -156,7 +168,10 @@ function TicketWorkspace({ projects, project, ticketId }: {
                   await refresh();
                 }
               }}
-              onCancel={() => setCreating(false)}
+              onCancel={() => {
+                setCreating(false);
+                setDetailOpen(false);
+              }}
             />
           ) : project && ticketId && !loading && !emptyProject ? (
             <TicketPanel key={ticketId} id={ticketId} project={project} onChanged={refresh} />
@@ -173,7 +188,7 @@ function TicketWorkspace({ projects, project, ticketId }: {
             </>
           )}
         </section>
-      </div>
+      </DiscussionWorkspace>
     </AppShell>
   );
 }

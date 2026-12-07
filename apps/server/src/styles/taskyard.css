@@ -762,6 +762,7 @@ a:hover {
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1935,12 +1936,12 @@ a:hover {
 .detail-layout {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 900px) {
   .detail-layout {
-    grid-template-columns: 1fr min(280px, 30%);
+    grid-template-columns: minmax(0, 1fr) min(280px, 30%);
   }
 }
 
@@ -1961,6 +1962,7 @@ a:hover {
   margin: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .port-links {
@@ -2309,6 +2311,7 @@ a:hover {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .overview-item-meta {
@@ -2317,6 +2320,7 @@ a:hover {
   font-size: 13px;
   color: var(--muted);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .overview-item-badge {
@@ -2737,6 +2741,7 @@ html:has(body.launcher-page) {
     display: block;
     border: none;
     padding: var(--space-2) 0;
+    overflow-wrap: anywhere;
   }
 
   .machines-table td::before {
@@ -2927,6 +2932,7 @@ html:has(body.launcher-page) {
 }
 
 .task-view {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -2969,6 +2975,10 @@ html:has(body.launcher-page) {
   gap: var(--space-3);
   min-width: 0;
   width: 100%;
+}
+
+.task-view-heading {
+  display: contents;
 }
 
 .task-view-head.is-open .task-view-top {
@@ -3450,8 +3460,7 @@ html:has(body.launcher-page) {
 
 @media (max-width: 1023px) {
   .workspace-view-switcher {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
     flex: none;
     gap: var(--space-1);
     padding: var(--space-1) var(--space-2);
@@ -3460,6 +3469,8 @@ html:has(body.launcher-page) {
   }
 
   .workspace-view-switcher .btn {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 44px;
     padding-inline: var(--space-1);
   }
@@ -3640,6 +3651,7 @@ html:has(body.launcher-page) {
 
 .people-row strong {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .people-username,
@@ -4531,7 +4543,8 @@ span.ta35-label-pill {
 .discussion-workspace {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - var(--header-h));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
   min-height: 0;
   border-top: 1px solid var(--border);
 }
@@ -4598,7 +4611,9 @@ span.ta35-label-pill {
 }
 
 .discussion-panel {
+  container-type: inline-size;
   grid-area: auto;
+  min-width: 0;
   overflow: hidden;
   background: var(--bg);
 }
@@ -4684,17 +4699,6 @@ span.ta35-label-pill {
   text-decoration: none;
 }
 
-@media (max-width: 800px) {
-  .discussion-workspace {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-}
-
-.tickets-workspace {
-  flex: 1;
-  height: auto;
-}
-
 .ticket-editor-pane {
   overflow-y: auto;
 }
@@ -4702,12 +4706,6 @@ span.ta35-label-pill {
 .ticket-rail {
   background: var(--bg);
   container-type: size;
-}
-
-@media (max-width: 800px) {
-  .ticket-rail .task-rail-head:has(.task-rail-project-wrap) .task-rail-head-label {
-    display: none;
-  }
 }
 
 .ticket-card-list {
@@ -4764,32 +4762,125 @@ span.ta35-label-pill {
   text-transform: capitalize;
 }
 
-@media (max-width: 640px) {
-  .tickets-workspace {
+@media (max-width: 1023px) {
+  .discussion-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(8rem, 32%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .tickets-workspace .discussion-rail {
+  .discussion-rail {
     border-right: 0;
-    border-bottom: 1px solid var(--border);
   }
 
-  .ticket-stream-header {
+  .discussion-workspace[data-detail-open="true"] .discussion-rail,
+  .discussion-workspace[data-detail-open="false"] .discussion-panel,
+  .discussion-rail-head .task-rail-head-label {
+    display: none;
+  }
+
+  .discussion-rail .btn-rail-new {
+    min-height: 40px;
+  }
+
+  .workspace-seams .task-item-title,
+  .discussion-rail .task-item-title {
+    font-size: 14px;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container (max-width: 1023px) {
+  .task-view-head,
+  .discussion-panel .stream-header {
     height: auto;
+    min-height: 0;
     max-height: none;
   }
 
-  .ticket-stream-header .stream-header-view {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: center;
+  .task-view-head {
+    padding: 0;
+  }
+
+  .task-view-top,
+  .task-view-head.is-open .task-view-top,
+  .discussion-panel .stream-header-view {
+    flex-wrap: wrap;
     height: auto;
+    min-height: 0;
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
   }
 
-  .ticket-stream-header .stream-header-main {
-    grid-column: 1 / -1;
+  .task-view-heading {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .task-view-heading .entity-num {
+    flex-shrink: 0;
+  }
+
+  .task-view-top .task-detail-title,
+  .task-view-inline-meta,
+  .discussion-panel .stream-title,
+  .discussion-panel .stream-sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .task-view-top .task-detail-title {
+    flex: 1;
+  }
+
+  .task-view-inline-meta {
+    max-width: 100%;
+  }
+
+  .task-view-head > .task-view-details {
+    max-height: min(45dvh, 24rem);
+    overflow: auto;
+  }
+
+  .task-view-details {
+    overflow-wrap: anywhere;
+  }
+
+  .discussion-panel .stream-header-main,
+  .task-view-top > .ta35-labels-pills {
+    flex: 1 1 100%;
+  }
+
+  .discussion-panel .stream-header-actions,
+  .task-view-top-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .task-view-status-badge {
+    text-transform: none;
+  }
+
+  .ta35-labels-pills {
+    max-width: 100%;
+  }
+
+  .ta35-label-pill-wrap {
+    position: static;
+    max-width: 100%;
+  }
+
+  .ta35-label-pill {
+    height: auto;
+    min-height: 32px;
+    max-width: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ta35-label-popup {
+    width: min(100%, 18rem);
+    min-width: 0;
   }
 }

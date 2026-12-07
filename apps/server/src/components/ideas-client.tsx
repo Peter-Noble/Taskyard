@@ -7,6 +7,7 @@ import { AppShell } from '@/components/app-shell';
 import { SearchDialog } from '@/components/search-dialog';
 import { useCollections } from '@/components/collection-provider';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
+import { DiscussionWorkspace } from '@/components/discussion-workspace';
 import { MarkdownMessage } from '@/components/markdown-message';
 import {
   defaultIdeaRailFilter,
@@ -33,6 +34,7 @@ export function IdeasClient({
   const { active, collections, select } = useCollections();
   const person = useSessionPerson();
   const [filter, setFilter] = useState(defaultIdeaRailFilter);
+  const [detailOpen, setDetailOpen] = useState(Boolean(initialIdeaId));
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [selected, setSelected] = useState<IdeaDetail | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -64,6 +66,7 @@ export function IdeasClient({
 
   function handleSearchSelect(result: SearchResult) {
     if (result.type !== 'idea') return;
+    setDetailOpen(true);
     setFilter(onlyIdeaStatus(result.status));
     void loadDetail(result.id).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : 'Failed to load idea');
@@ -97,6 +100,7 @@ export function IdeasClient({
 
   useEffect(() => {
     if (initialIdeaId) {
+      setDetailOpen(true);
       void loadDetail(initialIdeaId).catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Failed to load idea');
       });
@@ -129,6 +133,7 @@ export function IdeasClient({
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as { idea: IdeaDetail };
       setSelected(data.idea);
+      setDetailOpen(true);
       setFilter(defaultIdeaRailFilter());
       setNewTitle('');
       setNewDescription('');
@@ -249,7 +254,7 @@ export function IdeasClient({
         />
       )}
     >
-      <div className="discussion-workspace">
+      <DiscussionWorkspace listLabel="Ideas" detailOpen={detailOpen} onDetailChange={setDetailOpen}>
         <aside className="discussion-rail">
           <header className="panel-head task-rail-head discussion-rail-head ta35-filter-head">
             <span className="task-rail-head-label">Ideas</span>
@@ -299,7 +304,12 @@ export function IdeasClient({
                   <button
                     type="button"
                     className={selected?.id === idea.id ? 'is-selected' : ''}
-                    onClick={() => void loadDetail(idea.id)}
+                    onClick={() => {
+                      setDetailOpen(true);
+                      void loadDetail(idea.id).catch((err: unknown) => {
+                        setError(err instanceof Error ? err.message : 'Failed to load idea');
+                      });
+                    }}
                   >
                     <span className="idea-short-id">{idea.short_id}</span>
                     <strong>{idea.title}</strong>
@@ -311,7 +321,7 @@ export function IdeasClient({
           </div>
         </aside>
 
-        <section className="stream-panel discussion-panel" aria-label="Idea detail">
+        <section className="stream-panel discussion-panel" aria-label="Idea detail" tabIndex={-1}>
           <header className="panel-head stream-header" aria-label="Selected idea">
             <div className="stream-header-view">
               <div className="stream-header-main">
@@ -458,7 +468,7 @@ export function IdeasClient({
             )}
           </div>
         </section>
-      </div>
+      </DiscussionWorkspace>
 
       {createOpen ? (
         <div className="modal-overlay" role="presentation" onClick={() => setCreateOpen(false)}>
