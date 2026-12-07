@@ -2624,7 +2624,18 @@ html:has(body.launcher-page) {
   .btn.header-pages-button {
     display: inline-flex;
     min-height: 40px;
+    max-width: min(18rem, 48vw);
     padding-inline: var(--space-3);
+  }
+
+  .header-page-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-header .page-title {
+    display: none;
   }
 
   .header-nav {

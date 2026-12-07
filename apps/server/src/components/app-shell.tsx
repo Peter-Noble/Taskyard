@@ -53,6 +53,9 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
     { href: '/auto', label: 'Auto' },
     { href: '/install', label: 'Install' },
   ] : [tickets];
+  const currentPageName = pageTitle
+    ?? nav.find((item) => item.href === pathname)?.label
+    ?? (pathname === '/account' ? 'Account' : 'Pages');
 
   return (
     <div className="app-shell">
@@ -87,7 +90,8 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
               setPagesOpen((open) => !open);
             }}
           >
-            Pages <span aria-hidden="true">▾</span>
+            <span className="header-page-label">{currentPageName}</span>
+            <span aria-hidden="true">▾</span>
           </button>
           <nav id={navId} className="header-nav" aria-label="Main">
             {nav.map((item) => (
