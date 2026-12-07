@@ -9,7 +9,7 @@ import { ChatStream, StreamHeaderSub } from '@/components/chat-stream';
 import { MachineDock, ThreadRailAside, ThreadRailHead } from '@/components/machine-dock';
 import { NewThreadModal } from '@/components/new-thread-modal';
 import { LiveTaskDetail, LiveTaskRail } from '@/components/live-task-board';
-import { WorkspaceSeams } from '@/components/workspace-seams';
+import { WorkspaceSeams, type CompactPanel } from '@/components/workspace-seams';
 import { type PanelVisibility } from '@/lib/panel-visibility';
 import { useEventStream } from '@/lib/hooks/use-event-stream';
 import { useJsonFetch } from '@/lib/hooks/use-json-fetch';
@@ -41,6 +41,7 @@ export function DashboardClient({
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [centerMode, setCenterMode] = useState<'chat' | 'task'>('chat');
+  const [compactPanel, setCompactPanel] = useState<CompactPanel>(initialTaskId ? 'detail' : 'tasks');
   const [modalOpen, setModalOpen] = useState(false);
   const [taskTick, setTaskTick] = useState(0);
   const [selectedTaskUpdatedAt, setSelectedTaskUpdatedAt] = useState<string | null>(null);
@@ -99,6 +100,7 @@ export function DashboardClient({
         setSelectedTaskId(data.task.id);
         setComposingTask(false);
         setCenterMode('task');
+        setCompactPanel('detail');
       });
     return () => {
       cancelled = true;
@@ -123,6 +125,7 @@ export function DashboardClient({
 
   function showChat() {
     setCenterMode('chat');
+    setCompactPanel('detail');
     setSelectedTaskId(null);
     setComposingTask(false);
     updateDashboardUrl();
@@ -132,6 +135,7 @@ export function DashboardClient({
     setComposingTask(false);
     setSelectedTaskId(taskId);
     setCenterMode('task');
+    setCompactPanel('detail');
     updateDashboardUrl(urlId);
   }
 
@@ -155,6 +159,7 @@ export function DashboardClient({
     setComposingTask(true);
     setSelectedTaskId(null);
     setCenterMode('task');
+    setCompactPanel('detail');
   }
 
   function handleSelectThread(id: string) {
@@ -333,6 +338,8 @@ export function DashboardClient({
     >
       <WorkspaceSeams
         initialPanels={initialPanels}
+        compactPanel={compactPanel}
+        onCompactPanelChange={setCompactPanel}
         taskHead={taskHead}
         taskBody={taskBody}
         streamHead={streamHead}
