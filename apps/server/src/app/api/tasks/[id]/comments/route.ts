@@ -25,7 +25,9 @@ export async function POST(req: Request, { params }: Params) {
   const projectId = getTaskProjectId(db, id);
   if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
-    const activity = addTaskComment(db, id, { ...body, actor: sessionActor(gate) });
+    const name = sessionActor(gate);
+    const actor = gate.kind === 'cli' && body.as_user !== true ? `${name}'s agent` : name;
+    const activity = addTaskComment(db, id, { text: body.text, actor });
     if (!activity) return jsonError('Task not found', 404);
     return jsonOk({ activity }, 201);
   } catch (err) {

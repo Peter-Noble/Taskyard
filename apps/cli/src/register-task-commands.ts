@@ -221,9 +221,10 @@ export function registerTaskCommands(program: Command): void {
     )
     .argument('<id>', 'Task id')
     .argument('<text>', 'Comment text')
+    .option('--user', 'Post as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, text: string, opts: { pretty?: boolean }) => {
-      await runTaskCommand(() => cmdComment(id, text, Boolean(opts.pretty)));
+    .action(async (id: string, text: string, opts: { user?: boolean; pretty?: boolean }) => {
+      await runTaskCommand(() => cmdComment(id, text, Boolean(opts.pretty), opts.user));
     });
 
   task

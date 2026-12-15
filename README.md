@@ -65,6 +65,8 @@ node apps/cli/dist/main.js task decision delete <decision_id> --task <short_id>
 node apps/cli/dist/main.js task decision list --pretty
 ```
 
+Task comments from the CLI appear as “Peter’s agent” when you’re signed in as Peter. Use `taskyard task comment <id> "<text>" --user` to post as yourself. Web comments use your display name.
+
 Use `task get <short_id>` to find decisions on any task. `task decision list` shows decisions from completed tasks in the current project. Pass `--project <id>` to select another project. Edit the wording with `--choice`, the rationale with `--why`, or both. Pass `--why ""` to clear the rationale. Editing and deletion apply to the server record. If the decision has already been exported, edit or remove its entry in `.taskyard/decisions.md` and commit that change to share it across checkouts.
 
 Each project checkout has `.taskyard/project.json`, `.taskyard/decisions.md`, and a Taskyard section in `AGENTS.md`. Commit all three. `taskyard setup --project <id>` creates the project file, refreshes the decision file, and installs or updates that `AGENTS.md` section from the CLI contract. Any later `taskyard` command run in that checkout rewrites the section when the contract hash inside it is missing or no longer matches, and prints the new instructions before its normal output. `taskyard sync` copies decisions from the server into `.taskyard/decisions.md` without duplicating ids already there. Everyone working on the repo uses the same Taskyard server; git carries the files between checkouts. Workers still put `taskyard` on `PATH` and set the thread id for agents they spawn. Thread prompts still include the contract for sessions Taskyard starts.

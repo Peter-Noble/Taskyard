@@ -229,6 +229,7 @@ export type MarkDecisionsExportedRequest = {
 export type AddTaskCommentRequest = {
   text: string;
   actor?: string;
+  as_user?: boolean;
 };
 
 export type SearchType = 'task' | 'idea' | 'ticket' | 'all';

@@ -1,4 +1,5 @@
 import type {
+  AddTaskCommentRequest,
   CreateTaskRequest,
   Task,
   TaskActivity,
@@ -597,12 +598,14 @@ export async function cmdSync(opts: { dir?: string; server?: string }, pretty: b
   writeOutput({ decisions_file: decisionsFilePath(context.workspace), synced }, pretty);
 }
 
-export async function cmdComment(id: string, text: string, pretty: boolean): Promise<void> {
+export async function cmdComment(id: string, text: string, pretty: boolean, asUser = false): Promise<void> {
+  const body: AddTaskCommentRequest = { text };
+  if (asUser) body.as_user = true;
   const data = await apiFetch<AddCommentResponse>(
     `/api/tasks/${encodeURIComponent(id)}/comments`,
     {
       method: 'POST',
-      body: JSON.stringify({ text, actor: 'agent' }),
+      body: JSON.stringify(body),
     },
   );
   writeOutput(data, pretty);

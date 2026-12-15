@@ -46,6 +46,35 @@ function run(...args: string[]) {
   return program.parseAsync(['task', ...args], { from: 'user' });
 }
 
+describe('task comment attribution', () => {
+  it.each([
+    { mode: 'by default', flags: [], actor: "Peter's agent", body: { text: 'Fixed.' } },
+    { mode: 'with --user', flags: ['--user'], actor: 'Peter', body: { text: 'Fixed.', as_user: true } },
+  ])('posts a comment $mode', async ({ flags, actor, body }) => {
+    const reply = {
+      activity: {
+        type: 'comment', actor, text: 'Fixed.',
+        created_at: new Date(0).toISOString(),
+      },
+    };
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'POST' ? Response.json(reply, { status: 201 }) : Response.json({ decisions: [] }),
+    );
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    await run('comment', 'EX-1', 'Fixed.', ...flags);
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/tasks/EX-1/comments'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(output).toHaveBeenCalledWith(`${JSON.stringify(reply)}\n`);
+  });
+});
+
 describe('task labels', () => {
   it('sends type, priority, and category when creating and updating a task', async () => {
     const task = { short_id: 'EX-1', task_type: 'bug', priority: 'high', category: 'CLI auth' };

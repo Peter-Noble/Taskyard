@@ -1,4 +1,4 @@
-import { getDb, getTaskProjectId, listTasks, personFromToken, updateTaskDecision, type WebSession } from '@taskyard/core';
+import { addTaskComment, getDb, getTaskProjectId, listTasks, personFromToken, updateTaskDecision, type WebSession } from '@taskyard/core';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +22,7 @@ import { config, middleware } from '@/middleware';
 
 vi.mock('@taskyard/core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@taskyard/core')>(),
+  addTaskComment: vi.fn(),
   getDb: vi.fn(() => ({})),
   getTaskProjectId: vi.fn(),
   listTasks: vi.fn(() => []),
@@ -154,6 +155,30 @@ describe('task API authentication', () => {
     vi.mocked(personFromToken).mockReturnValue({ ...session, mustChangePassword: true });
     expect((await tasks.GET(req)).status).toBe(403);
     expect(listTasks).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cli', undefined, "Peter's agent"],
+    ['cli', true, 'Peter'],
+    ['web', undefined, 'Peter'],
+  ] as const)('attributes comments for %s sessions with as_user=%s', async (kind, asUser, actor) => {
+    vi.mocked(personFromToken).mockReturnValue({ ...session, kind });
+    vi.mocked(getTaskProjectId).mockReturnValueOnce('project-id');
+    const activity = { type: 'comment', actor, text: 'Fixed.', created_at: new Date(0).toISOString() } as const;
+    vi.mocked(addTaskComment).mockReturnValueOnce(activity);
+    const req = new Request('https://taskyard.test/api/tasks/fixture-id/comments', {
+      method: 'POST',
+      headers: kind === 'cli'
+        ? { Authorization: 'Bearer test-token' }
+        : { Cookie: 'taskyard_session=test-token' },
+      body: JSON.stringify({ text: 'Fixed.', as_user: asUser, actor: 'Someone else' }),
+    });
+
+    const response = await comments.POST(req, context);
+
+    expect(response.status).toBe(201);
+    expect(addTaskComment).toHaveBeenCalledWith(expect.anything(), 'fixture-id', { text: 'Fixed.', actor });
+    expect(await response.json()).toEqual({ activity });
   });
 
   it('attributes decision edits to the CLI session and enforces task project access', async () => {
