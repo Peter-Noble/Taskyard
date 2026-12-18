@@ -1,4 +1,4 @@
-import { addTaskComment, getDb, getTaskProjectId, listTasks, personFromToken, updateTaskDecision, type WebSession } from '@taskyard/core';
+import { addTaskComment, addTaskDecision, getDb, getTaskProjectId, listTasks, personFromToken, removeTaskDecision, updateTaskDecision, type WebSession } from '@taskyard/core';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,11 +23,13 @@ import { config, middleware } from '@/middleware';
 vi.mock('@taskyard/core', async (importOriginal) => ({
   ...await importOriginal<typeof import('@taskyard/core')>(),
   addTaskComment: vi.fn(),
+  addTaskDecision: vi.fn(),
   getDb: vi.fn(() => ({})),
   getTaskProjectId: vi.fn(),
   listTasks: vi.fn(() => []),
   staffProjectIds: vi.fn(() => ['project-id']),
   personFromToken: vi.fn(),
+  removeTaskDecision: vi.fn(),
   updateTaskDecision: vi.fn(),
 }));
 
@@ -181,7 +183,30 @@ describe('task API authentication', () => {
     expect(await response.json()).toEqual({ activity });
   });
 
-  it('attributes decision edits to the CLI session and enforces task project access', async () => {
+  it.each([
+    ['cli', '', "Peter's agent"],
+    ['cli', '?as_user=true', 'Peter'],
+    ['web', '', 'Peter'],
+  ] as const)('attributes decision additions for %s sessions with query %s', async (kind, query, actor) => {
+    vi.mocked(personFromToken).mockReturnValue({ ...session, kind });
+    vi.mocked(getTaskProjectId).mockReturnValueOnce('project-id');
+    vi.mocked(addTaskDecision).mockReturnValueOnce({
+      id: 'D-001', task_id: 'fixture-id', task_short_id: 'TA-1', project_id: 'project-id',
+      choice: 'New choice', why: '', status: 'accepted', exported_at: null, created_at: new Date(0).toISOString(),
+    });
+    const req = new Request(`https://taskyard.test/api/tasks/fixture-id/decisions${query}`, {
+      method: 'POST',
+      headers: kind === 'cli'
+        ? { Authorization: 'Bearer test-token' }
+        : { Cookie: 'taskyard_session=test-token' },
+      body: JSON.stringify({ choice: 'New choice', actor: 'Someone else' }),
+    });
+
+    expect((await taskDecisions.POST(req, context)).status).toBe(201);
+    expect(addTaskDecision).toHaveBeenCalledWith(expect.anything(), 'fixture-id', { choice: 'New choice', actor });
+  });
+
+  it('attributes decision edits to the agent and enforces task project access', async () => {
     vi.mocked(personFromToken).mockReturnValue({ ...session, kind: 'cli' });
     vi.mocked(updateTaskDecision).mockReturnValueOnce({
       id: 'D-001', task_id: 'fixture-id', task_short_id: 'TA-1', project_id: 'project-id',
@@ -201,6 +226,19 @@ describe('task API authentication', () => {
     const response = await taskDecisions.PATCH(req, context);
     expect(response.status).toBe(200);
     expect((await response.json()).decision.id).toBe('D-001');
-    expect(updateTaskDecision).toHaveBeenCalledWith(expect.anything(), 'fixture-id', 'D-001', { choice: 'Revised choice' }, 'Peter');
+    expect(updateTaskDecision).toHaveBeenCalledWith(expect.anything(), 'fixture-id', 'D-001', { choice: 'Revised choice' }, "Peter's agent");
+  });
+
+  it('attributes decision deletions to the agent by default', async () => {
+    vi.mocked(personFromToken).mockReturnValue({ ...session, kind: 'cli' });
+    vi.mocked(getTaskProjectId).mockReturnValueOnce('project-id');
+    const req = new Request('https://taskyard.test/api/tasks/fixture-id/decisions?decision_id=D-001', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer test-token' },
+    });
+
+    await taskDecisions.DELETE(req, context);
+
+    expect(removeTaskDecision).toHaveBeenCalledWith(expect.anything(), 'fixture-id', 'D-001', "Peter's agent");
   });
 });

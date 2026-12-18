@@ -416,28 +416,35 @@ export async function cmdDepend(id: string, dependsOn: string, pretty: boolean):
   writeOutput(data, pretty);
 }
 
+function decisionPath(task: string, asUser?: boolean, id?: string): string {
+  const query = new URLSearchParams();
+  if (id !== undefined) query.set('decision_id', id);
+  if (asUser) query.set('as_user', 'true');
+  const suffix = query.size ? `?${query}` : '';
+  return `/api/tasks/${encodeURIComponent(task)}/decisions${suffix}`;
+}
+
 export async function cmdDecisionAdd(
-  opts: { task: string; choice: string; why?: string; rejected?: boolean },
+  opts: { task: string; choice: string; why?: string; rejected?: boolean; user?: boolean },
   pretty: boolean,
 ): Promise<void> {
   const data = await apiFetch<{ decision: TaskDecision }>(
-    `/api/tasks/${encodeURIComponent(opts.task)}/decisions`,
+    decisionPath(opts.task, opts.user),
     {
       method: 'POST',
       body: JSON.stringify({
         choice: opts.choice,
         ...(opts.why?.trim() ? { why: opts.why.trim() } : {}),
         status: opts.rejected ? 'rejected' : 'accepted',
-        actor: actorFromEnv(),
       }),
     },
   );
   writeOutput(data, pretty);
 }
 
-export async function cmdDecisionDelete(id: string, task: string, pretty: boolean): Promise<void> {
+export async function cmdDecisionDelete(id: string, task: string, pretty: boolean, asUser?: boolean): Promise<void> {
   const data = await apiFetch<GetTaskResponse>(
-    `/api/tasks/${encodeURIComponent(task)}/decisions?decision_id=${encodeURIComponent(id)}`,
+    decisionPath(task, asUser, id),
     { method: 'DELETE' },
   );
   writeOutput(data, pretty);
@@ -448,13 +455,14 @@ export async function cmdDecisionEdit(
   task: string,
   changes: UpdateTaskDecisionRequest,
   pretty: boolean,
+  asUser?: boolean,
 ): Promise<void> {
   const { choice, why } = changes;
   if (choice === undefined && why === undefined) {
     throw new TaskCliError(1, { error: 'Pass --choice or --why to edit the decision' });
   }
   const data = await apiFetch<{ decision: TaskDecision }>(
-    `/api/tasks/${encodeURIComponent(task)}/decisions?decision_id=${encodeURIComponent(id)}`,
+    decisionPath(task, asUser, id),
     { method: 'PATCH', body: JSON.stringify({ choice, why }) },
   );
   writeOutput(data, pretty);

@@ -114,6 +114,23 @@ describe('task labels', () => {
   });
 });
 
+describe('task decision attribution', () => {
+  it.each([
+    ['add', '--choice', 'New choice'],
+    ['edit', 'D-014', '--choice', 'Revised choice'],
+    ['delete', 'D-014'],
+  ])('lets a person run decision %s as themselves', async (...args) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    await run('decision', ...args, '--task', 'EX-1', '--user');
+
+    const url = new URL(String(fetch.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe('/api/tasks/EX-1/decisions');
+    expect(url.searchParams.get('as_user')).toBe('true');
+  });
+});
+
 describe('task decision delete', () => {
   it('deletes a decision on the specified task and returns the updated task', async () => {
     const task = { short_id: 'EX-1', decisions: [] };

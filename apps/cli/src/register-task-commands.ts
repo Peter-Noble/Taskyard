@@ -153,6 +153,7 @@ export function registerTaskCommands(program: Command): void {
     )
     .option('--why <text>', 'Optional reason, kept off the agent contract')
     .option('--rejected', 'Record the choice as rejected')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
     .action(
       async (opts: {
@@ -160,14 +161,10 @@ export function registerTaskCommands(program: Command): void {
         choice: string;
         why?: string;
         rejected?: boolean;
+        user?: boolean;
         pretty?: boolean;
       }) => {
-        await runTaskCommand(() =>
-          cmdDecisionAdd(
-            { task: opts.task, choice: opts.choice, why: opts.why, rejected: opts.rejected },
-            Boolean(opts.pretty),
-          ),
-        );
+        await runTaskCommand(() => cmdDecisionAdd(opts, Boolean(opts.pretty)));
       },
     );
 
@@ -178,9 +175,10 @@ export function registerTaskCommands(program: Command): void {
     .requiredOption('--task <id>', 'Task id or short id')
     .option('--choice <text>', 'New decision wording')
     .option('--why <text>', 'New rationale (empty string to clear)')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { task: string; choice?: string; why?: string; pretty?: boolean }) => {
-      await runTaskCommand(() => cmdDecisionEdit(id, opts.task, opts, Boolean(opts.pretty)));
+    .action(async (id: string, opts: { task: string; choice?: string; why?: string; user?: boolean; pretty?: boolean }) => {
+      await runTaskCommand(() => cmdDecisionEdit(id, opts.task, opts, Boolean(opts.pretty), opts.user));
     });
 
   decision
@@ -188,9 +186,10 @@ export function registerTaskCommands(program: Command): void {
     .description('Delete a decision from a task')
     .argument('<id>', 'Decision id (for example D-014)')
     .requiredOption('--task <id>', 'Task id or short id')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { task: string; pretty?: boolean }) => {
-      await runTaskCommand(() => cmdDecisionDelete(id, opts.task, Boolean(opts.pretty)));
+    .action(async (id: string, opts: { task: string; user?: boolean; pretty?: boolean }) => {
+      await runTaskCommand(() => cmdDecisionDelete(id, opts.task, Boolean(opts.pretty), opts.user));
     });
 
   decision

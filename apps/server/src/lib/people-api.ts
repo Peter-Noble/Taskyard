@@ -34,3 +34,8 @@ export function requireFullSession(req: Request) {
 export function sessionActor(session: WebSession): string {
   return session.person.displayName;
 }
+
+export function taskActivityActor(session: WebSession, asUser = false): string {
+  const name = sessionActor(session);
+  return session.kind === 'cli' && !asUser ? `${name}'s agent` : name;
+}

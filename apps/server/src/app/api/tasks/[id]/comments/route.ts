@@ -1,7 +1,7 @@
 import type { AddTaskCommentRequest } from '@taskyard/protocol';
 import { addTaskComment, getDb, getTaskProjectId, TaskError } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { requireFullSession, sessionActor } from '@/lib/people-api';
+import { requireFullSession, taskActivityActor } from '@/lib/people-api';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -25,8 +25,7 @@ export async function POST(req: Request, { params }: Params) {
   const projectId = getTaskProjectId(db, id);
   if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
-    const name = sessionActor(gate);
-    const actor = gate.kind === 'cli' && body.as_user !== true ? `${name}'s agent` : name;
+    const actor = taskActivityActor(gate, body.as_user === true);
     const activity = addTaskComment(db, id, { text: body.text, actor });
     if (!activity) return jsonError('Task not found', 404);
     return jsonOk({ activity }, 201);
