@@ -1,7 +1,7 @@
 import type { AddTaskDecisionRequest, UpdateTaskDecisionRequest } from '@taskyard/protocol';
 import { addTaskDecision, getDb, getTaskProjectId, removeTaskDecision, updateTaskDecision } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { requireFullSession, taskActivityActor } from '@/lib/people-api';
+import { requireFullSession, activityActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
 
 type Params = { params: Promise<{ id: string }> };
@@ -27,7 +27,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
     const asUser = new URL(req.url).searchParams.get('as_user') === 'true';
-    const actor = taskActivityActor(gate, asUser);
+    const actor = activityActor(gate, asUser);
     const decision = addTaskDecision(db, id, { ...body, actor });
     if (!decision) return jsonError('Task not found', 404);
     return jsonOk({ decision }, 201);
@@ -49,7 +49,7 @@ export async function DELETE(req: Request, { params }: Params) {
   const projectId = getTaskProjectId(db, id);
   if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
-    const actor = taskActivityActor(gate, searchParams.get('as_user') === 'true');
+    const actor = activityActor(gate, searchParams.get('as_user') === 'true');
     const task = removeTaskDecision(db, id, decisionId, actor);
     if (!task) return jsonError('Task not found', 404);
     return jsonOk({ task });
@@ -82,7 +82,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const projectId = getTaskProjectId(db, id);
   if (!projectId || !gate.projectIds.includes(projectId)) return jsonError('Task not found', 404);
   try {
-    const actor = taskActivityActor(gate, searchParams.get('as_user') === 'true');
+    const actor = activityActor(gate, searchParams.get('as_user') === 'true');
     const decision = updateTaskDecision(db, id, decisionId, { choice, why }, actor);
     if (!decision) return jsonError('Task not found', 404);
     return jsonOk({ decision });

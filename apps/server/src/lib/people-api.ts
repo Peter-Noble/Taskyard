@@ -31,11 +31,7 @@ export function requireFullSession(req: Request) {
   return { ...gate, projectIds };
 }
 
-export function sessionActor(session: WebSession): string {
-  return session.person.displayName;
-}
-
-export function taskActivityActor(session: WebSession, asUser = false): string {
-  const name = sessionActor(session);
+export function activityActor(session: WebSession, asUser = false): string {
+  const name = session.person.displayName;
   return session.kind === 'cli' && !asUser ? `${name}'s agent` : name;
 }

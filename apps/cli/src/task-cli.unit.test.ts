@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readProjectFile } from './project-file.js';
+import { registerIdeaCommands } from './register-idea-commands.js';
 import { registerTaskCommands } from './register-task-commands.js';
+import { registerTicketCommands } from './register-ticket-commands.js';
 import { cmdSetup, DEFAULT_SERVER_URL } from './task-cli.js';
 
 afterEach(() => {
@@ -40,10 +42,16 @@ describe('taskyard setup', () => {
   });
 });
 
-function run(...args: string[]) {
+function runCommand(...args: string[]) {
   const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
   registerTaskCommands(program);
-  return program.parseAsync(['task', ...args], { from: 'user' });
+  registerIdeaCommands(program);
+  registerTicketCommands(program);
+  return program.parseAsync(args, { from: 'user' });
+}
+
+function run(...args: string[]) {
+  return runCommand('task', ...args);
 }
 
 describe('task comment attribution', () => {
@@ -95,13 +103,13 @@ describe('task labels', () => {
     const patch = fetch.mock.calls[0]?.[1];
     expect(patch?.method).toBe('PATCH');
     expect(JSON.parse(patch?.body as string)).toEqual({
-      actor: expect.any(String), task_type: 'design', priority: 'low', category: 'Terminal',
+      task_type: 'design', priority: 'low', category: 'Terminal',
     });
 
     fetch.mockClear();
     await run('update', 'EX-1', '--clear-category');
     expect(JSON.parse(fetch.mock.calls[0]?.[1]?.body as string)).toEqual({
-      actor: expect.any(String), category: null,
+      category: null,
     });
   });
 
@@ -111,6 +119,36 @@ describe('task labels', () => {
     await expect(run('update', 'EX-1', '--priority', 'urgent')).rejects.toThrow(/Allowed choices/);
     await expect(run('update', 'EX-1', '--category', 'Terminal', '--clear-category')).rejects.toThrow(/cannot be used with/);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('CLI action attribution', () => {
+  it.each([
+    ['task', 'create', '--project', 'proj-1', '--title', 'New task'],
+    ['task', 'update', 'EX-1', '--description', 'New brief'],
+    ['task', 'status', 'EX-1', 'waiting', '--reason', 'Waiting for review'],
+    ['task', 'claim', 'EX-1', '--as', 'Assigned agent'],
+    ['idea', 'create', '--title', 'New idea'],
+    ['idea', 'update', 'ID-1', '--title', 'New title'],
+    ['idea', 'comment', 'ID-1', 'A comment'],
+    ['idea', 'archive', 'ID-1'],
+    ['idea', 'archive', 'ID-1', '--restore'],
+    ['idea', 'promote', 'ID-1'],
+    ['ticket', 'comment', 'TKT-1', 'A comment'],
+  ])('uses explicit personal attribution for %s %s only with --user', async (...args) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ decisions: [] }));
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    await runCommand(...args);
+    await runCommand(...args, '--user');
+
+    const bodies = fetch.mock.calls.flatMap(([, init]) => init?.body ? [JSON.parse(String(init.body))] : []);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).not.toHaveProperty('as_user');
+    expect(bodies[1]).toEqual({ ...bodies[0], as_user: true });
+    expect(bodies[0]).not.toHaveProperty('actor');
+    expect(stderr).not.toHaveBeenCalled();
   });
 });
 

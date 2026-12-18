@@ -147,12 +147,14 @@ export function createTicket(
   }, { behavior: 'immediate' });
 }
 
-export function commentOnTicket(db: TaskyardDb, person: PersonRecord, id: string, text: unknown) {
+export function commentOnTicket(
+  db: TaskyardDb, person: PersonRecord, id: string, text: unknown, authorName = person.displayName,
+) {
   return db.transaction((tx) => {
     const { row } = requireTicket(tx, person.id, id);
     const now = new Date();
     tx.insert(ticketComments).values({
-      ticketId: row.id, authorId: person.id, authorName: person.displayName,
+      ticketId: row.id, authorId: person.id, authorName,
       text: ticketText(text, 'Comment', 20000), createdAt: now,
     }).run();
     tx.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, row.id)).run();

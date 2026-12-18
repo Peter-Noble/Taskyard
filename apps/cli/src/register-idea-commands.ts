@@ -28,8 +28,9 @@ export function registerIdeaCommands(program: Command): void {
     .requiredOption('--title <title>', 'Idea title')
     .option('--description <text>', 'Idea brief')
     .option('--collection <name-or-id>', 'Collection; repeat for multiple', (value, all: string[] = []) => [...all, value], [])
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (opts: { title: string; description?: string; collection?: string[]; pretty?: boolean }) => {
+    .action(async (opts: { title: string; description?: string; collection?: string[]; pretty?: boolean; user?: boolean }) => {
       await run(() => cmdIdeaCreate(opts, Boolean(opts.pretty)));
     });
 
@@ -57,8 +58,9 @@ export function registerIdeaCommands(program: Command): void {
     .option('--description <text>', 'Replace the idea brief')
     .option('--collection <name-or-id>', 'Replace collections; repeat for multiple', (value, all: string[] = []) => [...all, value])
     .option('--clear-collections', 'Remove the idea from every collection')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { title?: string; description?: string; collection?: string[]; clearCollections?: boolean; pretty?: boolean }) => {
+    .action(async (id: string, opts: { title?: string; description?: string; collection?: string[]; clearCollections?: boolean; pretty?: boolean; user?: boolean }) => {
       await run(() => cmdIdeaUpdate(id, opts, Boolean(opts.pretty)));
     });
 
@@ -66,18 +68,20 @@ export function registerIdeaCommands(program: Command): void {
     .command('comment')
     .argument('<id>', 'Idea id or short id')
     .argument('<text>', 'Comment text')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, text: string, opts: { pretty?: boolean }) => {
-      await run(() => cmdIdeaComment(id, text, Boolean(opts.pretty)));
+    .action(async (id: string, text: string, opts: { pretty?: boolean; user?: boolean }) => {
+      await run(() => cmdIdeaComment(id, text, Boolean(opts.pretty), opts.user));
     });
 
   idea
     .command('archive')
     .argument('<id>', 'Idea id or short id')
     .option('--restore', 'Restore an archived idea')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { restore?: boolean; pretty?: boolean }) => {
-      await run(() => cmdIdeaArchive(id, Boolean(opts.restore), Boolean(opts.pretty)));
+    .action(async (id: string, opts: { restore?: boolean; pretty?: boolean; user?: boolean }) => {
+      await run(() => cmdIdeaArchive(id, Boolean(opts.restore), Boolean(opts.pretty), opts.user));
     });
 
   idea
@@ -86,8 +90,9 @@ export function registerIdeaCommands(program: Command): void {
     .option('--name <name>', 'Project name (default: idea title)')
     .option('--repo-url <url>', 'Optional HTTPS repository URL')
     .option('--default-branch <branch>', 'Default branch', 'main')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { name?: string; repoUrl?: string; defaultBranch?: string; pretty?: boolean }) => {
+    .action(async (id: string, opts: { name?: string; repoUrl?: string; defaultBranch?: string; pretty?: boolean; user?: boolean }) => {
       await run(() => cmdIdeaPromote(id, opts, Boolean(opts.pretty)));
     });
 }

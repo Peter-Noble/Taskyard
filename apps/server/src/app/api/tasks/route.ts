@@ -1,7 +1,7 @@
 import type { CreateTaskRequest, TaskStatus } from '@taskyard/protocol';
 import { createTask, getDb, getTaskProjectId, listTasks } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { requireFullSession, sessionActor } from '@/lib/people-api';
+import { requireFullSession, activityActor } from '@/lib/people-api';
 import { taskErrorResponse } from '@/lib/task-error';
 
 const TASK_STATUSES: TaskStatus[] = [
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     return jsonError('Parent task not found in this project', 404);
   }
   try {
-    const task = createTask(db, body, sessionActor(gate));
+    const task = createTask(db, body, activityActor(gate, body.as_user === true));
     return jsonOk({ task }, 201);
   } catch (err) {
     return taskErrorResponse(err, 'Failed to create task');

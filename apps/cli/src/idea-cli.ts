@@ -3,7 +3,7 @@ import type {
   IdeaStatus,
   PromoteIdeaResponse,
 } from '@taskyard/protocol';
-import { actorFromEnv, apiFetch, TaskCliError, writeOutput } from './task-cli.js';
+import { apiFetch, TaskCliError, writeOutput } from './task-cli.js';
 
 export const IDEA_STATUSES: IdeaStatus[] = ['active', 'archived', 'promoted'];
 
@@ -36,7 +36,7 @@ function requiredId(id: string | undefined): string {
 }
 
 export async function cmdIdeaCreate(
-  opts: { title: string; description?: string; collection?: string[] },
+  opts: { title: string; description?: string; collection?: string[]; user?: boolean },
   pretty: boolean,
 ): Promise<void> {
   const data = await apiFetch<{ idea: IdeaDetail }>('/api/ideas', {
@@ -45,7 +45,7 @@ export async function cmdIdeaCreate(
       title: opts.title,
       description: opts.description,
       collection_ids: (await resolveCollections(opts.collection)) ?? [],
-      actor: actorFromEnv(),
+      as_user: opts.user || undefined,
     }),
   });
   writeOutput(data, pretty);
@@ -77,7 +77,7 @@ export async function cmdIdeaGet(id: string | undefined, pretty: boolean): Promi
 
 export async function cmdIdeaUpdate(
   id: string,
-  opts: { title?: string; description?: string; collection?: string[]; clearCollections?: boolean },
+  opts: { title?: string; description?: string; collection?: string[]; clearCollections?: boolean; user?: boolean },
   pretty: boolean,
 ): Promise<void> {
   const collectionIds = opts.clearCollections ? [] : await resolveCollections(opts.collection);
@@ -87,31 +87,31 @@ export async function cmdIdeaUpdate(
       title: opts.title,
       description: opts.description,
       collection_ids: collectionIds,
-      actor: actorFromEnv(),
+      as_user: opts.user || undefined,
     }),
   });
   writeOutput(data, pretty);
 }
 
-export async function cmdIdeaComment(id: string, text: string, pretty: boolean): Promise<void> {
+export async function cmdIdeaComment(id: string, text: string, pretty: boolean, asUser?: boolean): Promise<void> {
   const data = await apiFetch(`/api/ideas/${encodeURIComponent(id)}/comments`, {
     method: 'POST',
-    body: JSON.stringify({ text, actor: actorFromEnv() }),
+    body: JSON.stringify({ text, as_user: asUser || undefined }),
   });
   writeOutput(data, pretty);
 }
 
-export async function cmdIdeaArchive(id: string, restore: boolean, pretty: boolean): Promise<void> {
+export async function cmdIdeaArchive(id: string, restore: boolean, pretty: boolean, asUser?: boolean): Promise<void> {
   const data = await apiFetch<{ idea: IdeaDetail }>(`/api/ideas/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ archived: !restore, actor: actorFromEnv() }),
+    body: JSON.stringify({ archived: !restore, as_user: asUser || undefined }),
   });
   writeOutput(data, pretty);
 }
 
 export async function cmdIdeaPromote(
   id: string,
-  opts: { name?: string; repoUrl?: string; defaultBranch?: string },
+  opts: { name?: string; repoUrl?: string; defaultBranch?: string; user?: boolean },
   pretty: boolean,
 ): Promise<void> {
   const data = await apiFetch<PromoteIdeaResponse>(`/api/ideas/${encodeURIComponent(id)}/promote`, {
@@ -120,7 +120,7 @@ export async function cmdIdeaPromote(
       name: opts.name,
       repo_url: opts.repoUrl,
       default_branch: opts.defaultBranch,
-      actor: actorFromEnv(),
+      as_user: opts.user || undefined,
     }),
   });
   writeOutput(data, pretty);

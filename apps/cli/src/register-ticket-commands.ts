@@ -50,11 +50,12 @@ export function registerTicketCommands(program: Command): void {
     .description('Add a comment to a ticket discussion')
     .argument('<id>', 'Ticket number or UUID')
     .argument('<text>', 'Comment text')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of compact JSON')
-    .action((id: string, text: string, opts: { pretty?: boolean }) =>
+    .action((id: string, text: string, opts: { pretty?: boolean; user?: boolean }) =>
       runTicketCommand(() => apiFetch<{ ticket: TicketDetail }>(`${ticketPath(id)}/comments`, {
         method: 'POST',
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, as_user: opts.user || undefined }),
       }), opts.pretty),
     );
 

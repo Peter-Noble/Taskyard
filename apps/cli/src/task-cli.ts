@@ -305,6 +305,7 @@ export async function cmdCreate(
     parent?: string;
     project?: string;
     description?: string;
+    user?: boolean;
   } & TaskLabelOptions,
   pretty: boolean,
 ): Promise<void> {
@@ -316,6 +317,7 @@ export async function cmdCreate(
     task_type: opts.type,
     priority: opts.priority,
     category: opts.category,
+    as_user: opts.user || undefined,
   };
   if (opts.parent) body.parent_id = opts.parent;
   if (opts.description) body.description = opts.description;
@@ -325,10 +327,6 @@ export async function cmdCreate(
     body: JSON.stringify(body),
   });
   writeOutput(data, pretty);
-}
-
-export function actorFromEnv(): string {
-  return process.env.TASKYARD_ACTOR?.trim() || 'agent';
 }
 
 export function claimerFromEnv(explicit?: string): string {
@@ -347,6 +345,7 @@ export async function cmdStatus(
   status: string,
   pretty: boolean,
   reason?: string,
+  asUser?: boolean,
 ): Promise<void> {
   const next = assertTaskStatus(status);
   if (next === 'waiting' && !reason?.trim()) {
@@ -355,7 +354,7 @@ export async function cmdStatus(
       hint: 'Pass --reason "..." explaining who or what you are waiting on.',
     });
   }
-  const body: Record<string, string> = { status: next, actor: actorFromEnv() };
+  const body: UpdateTaskRequest = { status: next, as_user: asUser || undefined };
   if (reason?.trim()) body.wait_reason = reason.trim();
   const data = await apiFetch<UpdateTaskResponse>(`/api/tasks/${encodeURIComponent(id)}`, {
     method: 'PATCH',
@@ -366,17 +365,17 @@ export async function cmdStatus(
 
 export async function cmdUpdate(
   id: string,
-  opts: { title?: string; description?: string; assignee?: string } & TaskLabelOptions,
+  opts: { title?: string; description?: string; assignee?: string; user?: boolean } & TaskLabelOptions,
   pretty: boolean,
 ): Promise<void> {
-  const body: UpdateTaskRequest = { actor: actorFromEnv() };
+  const body: UpdateTaskRequest = {};
   if (opts.title !== undefined) body.title = opts.title;
   if (opts.description !== undefined) body.description = opts.description;
   if (opts.assignee !== undefined) body.assignee = opts.assignee;
   if (opts.type !== undefined) body.task_type = opts.type;
   if (opts.priority !== undefined) body.priority = opts.priority;
   if (opts.category !== undefined) body.category = opts.category;
-  if (Object.keys(body).length === 1) {
+  if (!Object.keys(body).length) {
     throw new TaskCliError(1, {
       error: 'Nothing to update',
       hint: 'Pass --title, --description, --assignee, --type, --priority, --category, or --clear-category.',
@@ -384,15 +383,15 @@ export async function cmdUpdate(
   }
   const data = await apiFetch<UpdateTaskResponse>(`/api/tasks/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, as_user: opts.user || undefined }),
   });
   writeOutput(data, pretty);
 }
 
-export async function cmdClaim(id: string, asName: string | undefined, pretty: boolean): Promise<void> {
+export async function cmdClaim(id: string, asName: string | undefined, pretty: boolean, asUser?: boolean): Promise<void> {
   const data = await apiFetch<GetTaskResponse>(`/api/tasks/${encodeURIComponent(id)}/claim`, {
     method: 'POST',
-    body: JSON.stringify({ assignee: claimerFromEnv(asName), actor: actorFromEnv() }),
+    body: JSON.stringify({ assignee: claimerFromEnv(asName), as_user: asUser || undefined }),
   });
   writeOutput(data, pretty);
 }

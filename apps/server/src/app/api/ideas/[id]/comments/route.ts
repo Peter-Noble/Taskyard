@@ -1,12 +1,13 @@
 import type { AddIdeaCommentRequest } from '@taskyard/protocol';
 import { addIdeaComment, getDb } from '@taskyard/core';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { ideaActor, ideaErrorResponse, requireIdeaPerson } from '@/lib/ideas-api';
+import { ideaErrorResponse } from '@/lib/ideas-api';
+import { activityActor, requireFullSession } from '@/lib/people-api';
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, { params }: Params) {
-  const gate = requireIdeaPerson(req);
+  const gate = requireFullSession(req);
   if (!gate.ok) return gate.response;
   let body: AddIdeaCommentRequest;
   try {
@@ -17,7 +18,7 @@ export async function POST(req: Request, { params }: Params) {
   try {
     const activity = addIdeaComment(getDb(), (await params).id, gate.person.id, {
       ...body,
-      actor: ideaActor(gate.person, gate.webSession, body.actor),
+      actor: activityActor(gate, body.as_user === true),
     });
     return jsonOk({ activity }, 201);
   } catch (err) {

@@ -10,8 +10,13 @@ import * as access from '@/app/api/projects/[id]/access/route';
 import * as project from '@/app/api/projects/[id]/route';
 import * as projects from '@/app/api/projects/route';
 import * as search from '@/app/api/search/route';
+import * as ideas from '@/app/api/ideas/route';
+import * as idea from '@/app/api/ideas/[id]/route';
+import * as ideaComments from '@/app/api/ideas/[id]/comments/route';
+import * as ideaPromotion from '@/app/api/ideas/[id]/promote/route';
 import * as tasks from '@/app/api/tasks/route';
 import * as task from '@/app/api/tasks/[id]/route';
+import * as claim from '@/app/api/tasks/[id]/claim/route';
 import * as taskStream from '@/app/api/tasks/stream/route';
 import * as thread from '@/app/api/threads/[id]/route';
 import * as tickets from '@/app/api/tickets/route';
@@ -77,6 +82,61 @@ describe('ticket and project access', () => {
     expect(res.status).toBe(201);
     return (await res.json()).ticket.id as string;
   }
+
+  it('records CLI task and idea activity under the session actor unless personally attributed', async () => {
+    const owner = account('owner');
+    const projectId = await addProject(owner, 'Work');
+    const { token } = createSession(context.db, 'owner', { kind: 'cli', mustChangePassword: false });
+    const cli = (path: string, body: object, method = 'POST') => new Request(`http://localhost${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, actor: 'Caller-supplied label' }),
+    });
+
+    const createdTask = await tasks.POST(cli('/api/tasks', {
+      project_id: projectId, title: 'A task', description: 'Initial brief',
+    }));
+    expect(createdTask.status).toBe(201);
+    const taskId = (await createdTask.json()).task.id;
+    const taskPath = `/api/tasks/${taskId}`;
+    const claimed = await claim.POST(cli(`${taskPath}/claim`, { assignee: 'Worker' }), params(taskId));
+    expect(claimed.status).toBe(200);
+    const edited = await task.PATCH(cli(taskPath, {
+      description: 'Revised brief', status: 'waiting', wait_reason: 'Awaiting review',
+    }, 'PATCH'), params(taskId));
+    expect(edited.status).toBe(200);
+    expect((await edited.json()).task).toMatchObject({ assignee: 'Worker' });
+    const personallyEdited = await task.PATCH(cli(taskPath, { status: 'ready', as_user: true }, 'PATCH'), params(taskId));
+    expect(personallyEdited.status).toBe(200);
+    const taskHistory = (await personallyEdited.json()).task.activity;
+    expect(taskHistory).toEqual(expect.arrayContaining([
+      expect.objectContaining({ summary: 'set the brief', actor: "owner's agent" }),
+      expect.objectContaining({ to: 'in_progress', actor: "owner's agent" }),
+      expect.objectContaining({ summary: 'updated the brief', actor: "owner's agent" }),
+      expect.objectContaining({ text: 'Awaiting review', actor: "owner's agent" }),
+      expect.objectContaining({ to: 'waiting', actor: "owner's agent" }),
+      expect.objectContaining({ to: 'ready', actor: 'owner' }),
+    ]));
+
+    const createdIdea = await ideas.POST(cli('/api/ideas', { title: 'An idea' }));
+    expect(createdIdea.status).toBe(201);
+    const ideaId = (await createdIdea.json()).idea.id;
+    const ideaPath = `/api/ideas/${ideaId}`;
+    const updatedIdea = await idea.PATCH(cli(ideaPath, { archived: true }, 'PATCH'), params(ideaId));
+    expect(updatedIdea.status).toBe(200);
+    const restoredIdea = await idea.PATCH(cli(ideaPath, { archived: false, as_user: true }, 'PATCH'), params(ideaId));
+    expect(restoredIdea.status).toBe(200);
+    expect((await ideaComments.POST(cli(`${ideaPath}/comments`, { text: 'Discuss this' }), params(ideaId))).status).toBe(201);
+    const promoted = await ideaPromotion.POST(cli(`${ideaPath}/promote`, {}), params(ideaId));
+    expect(promoted.status).toBe(200);
+    expect((await promoted.json()).idea.activity).toEqual(expect.arrayContaining([
+      expect.objectContaining({ summary: 'created the idea', actor: "owner's agent" }),
+      expect.objectContaining({ summary: 'archived the idea', actor: "owner's agent" }),
+      expect.objectContaining({ summary: 'restored the idea', actor: 'owner' }),
+      expect.objectContaining({ text: 'Discuss this', actor: "owner's agent" }),
+      expect.objectContaining({ summary: 'promoted the idea to a project', actor: "owner's agent" }),
+    ]));
+  });
 
   it('gates first sign-in on project creation and makes the creator its owner', async () => {
     const res = await setup.POST(request('/api/auth/setup', undefined, 'POST', {
@@ -318,8 +378,15 @@ describe('ticket and project access', () => {
     expect(middleware(commentRequest).headers.get('x-middleware-next')).toBe('1');
     const commented = await comments.POST(commentRequest, params('TKT-2'));
     expect(commented.status).toBe(201);
-    const guestDiscussion = (await commented.json()).ticket.comments;
-    expect(guestDiscussion.at(-1)).toMatchObject({ author: 'guest', text: 'Comment from the terminal.' });
+    expect((await commented.json()).ticket.comments.at(-1)).toMatchObject({
+      author: "guest's agent", text: 'Comment from the terminal.',
+    });
+    const personalComment = await comments.POST(cliRequest('/api/tickets/TKT-2/comments', 'POST', {
+      text: 'Personal comment from the terminal.', as_user: true,
+    }), params('TKT-2'));
+    expect(personalComment.status).toBe(201);
+    const guestDiscussion = (await personalComment.json()).ticket.comments;
+    expect(guestDiscussion.at(-1)).toMatchObject({ author: 'guest', text: 'Personal comment from the terminal.' });
     const guestUpdate = await ticket.PATCH(cliRequest('/api/tickets/TKT-2', 'PATCH', {
       type: 'feature', status: 'backlog', priority: 'low',
     }), params('TKT-2'));

@@ -71,6 +71,7 @@ export function registerTaskCommands(program: Command): void {
     .option('--parent <id>', 'Parent task id for subtasks')
     .option('--project <id>', 'Project id (default: .taskyard/project.json or $TASKYARD_PROJECT_ID)')
     .option('--description <text>', 'Brief: the work this task asks for')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
     .action(async (opts: Parameters<typeof cmdCreate>[0] & { pretty?: boolean }) => {
       await runTaskCommand(() => cmdCreate(opts, Boolean(opts.pretty)));
@@ -82,9 +83,10 @@ export function registerTaskCommands(program: Command): void {
     .argument('<id>', 'Task id')
     .argument('<status>', `New status (${TASK_STATUSES.join('|')})`)
     .option('--reason <text>', 'Required when status is waiting')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, status: string, opts: { pretty?: boolean; reason?: string }) => {
-      await runTaskCommand(() => cmdStatus(id, status, Boolean(opts.pretty), opts.reason));
+    .action(async (id: string, status: string, opts: { pretty?: boolean; reason?: string; user?: boolean }) => {
+      await runTaskCommand(() => cmdStatus(id, status, Boolean(opts.pretty), opts.reason, opts.user));
     });
 
   addTaskLabelOptions(task.command('update'))
@@ -94,6 +96,7 @@ export function registerTaskCommands(program: Command): void {
     .option('--description <text>', 'Replace the brief when the work the task asks for has changed')
     .option('--assignee <name>', 'Assignee, or empty string to clear')
     .addOption(new Option('--clear-category', 'Remove the category').conflicts('category'))
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
     .action(
       async (
@@ -115,9 +118,10 @@ export function registerTaskCommands(program: Command): void {
     .description('Claim a ready, unblocked task')
     .argument('<id>', 'Task id or short id')
     .option('--as <name>', 'Assignee (default: $TASKYARD_ACTOR or $TASKYARD_THREAD_ID)')
+    .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, opts: { as?: string; pretty?: boolean }) => {
-      await runTaskCommand(() => cmdClaim(id, opts.as, Boolean(opts.pretty)));
+    .action(async (id: string, opts: { as?: string; pretty?: boolean; user?: boolean }) => {
+      await runTaskCommand(() => cmdClaim(id, opts.as, Boolean(opts.pretty), opts.user));
     });
 
   task

@@ -180,6 +180,7 @@ export type ListTasksQuery = {
 };
 
 export type CreateTaskRequest = {
+  as_user?: boolean;
   title: string;
   project_id: string;
   parent_id?: string | null;
@@ -191,6 +192,7 @@ export type CreateTaskRequest = {
 };
 
 export type UpdateTaskRequest = {
+  as_user?: boolean;
   title?: string;
   description?: string;
   status?: TaskStatus;
@@ -204,6 +206,7 @@ export type UpdateTaskRequest = {
 };
 
 export type ClaimTaskRequest = {
+  as_user?: boolean;
   assignee: string;
   actor?: string;
 };
@@ -320,12 +323,14 @@ export type IdeaDetail = Idea & {
 };
 
 export type CreateIdeaRequest = {
+  as_user?: boolean;
   title: string;
   description?: string;
   collection_ids?: string[];
 };
 
 export type UpdateIdeaRequest = {
+  as_user?: boolean;
   title?: string;
   description?: string;
   collection_ids?: string[];
@@ -334,11 +339,13 @@ export type UpdateIdeaRequest = {
 };
 
 export type AddIdeaCommentRequest = {
+  as_user?: boolean;
   text: string;
   actor?: string;
 };
 
 export type PromoteIdeaRequest = {
+  as_user?: boolean;
   name?: string;
   repo_url?: string | null;
   default_branch?: string;
