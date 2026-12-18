@@ -56,7 +56,7 @@ function TicketWorkspace({ projects, project, ticketId, creating }: {
     Boolean(project),
   );
   const visibleTickets = data?.tickets.filter((ticket) => ticketPassesRailFilter(ticket, filter)) ?? [];
-  const selectedTicketId = ticketId ?? visibleTickets[0]?.id;
+  const selectedTicketId = ticketId ?? visibleTickets[0]?.short_id;
   const emptyProject = Boolean(project && !error && data?.tickets.length === 0);
   const noMatches = Boolean(!error && data?.tickets.length && !visibleTickets.length);
   const selectionPrompt = noMatches
@@ -82,7 +82,7 @@ function TicketWorkspace({ projects, project, ticketId, creating }: {
           onSelect={(result) => {
             if (result.type !== 'ticket') return;
             if (!visibleTickets.some(({ id }) => id === result.id)) setFilter(defaultTicketRailFilter());
-            selectTicket(result.project_id, result.id);
+            selectTicket(result.project_id, result.short_id);
           }}
         />
       )}
@@ -126,13 +126,13 @@ function TicketWorkspace({ projects, project, ticketId, creating }: {
                 {visibleTickets.map((ticket) => (
                   <li key={ticket.id}>
                     <Link
-                      href={ticketsHref(project.id, ticket.id)}
+                      href={ticketsHref(project.id, ticket.short_id)}
                       prefetch={false}
                       className={ticket.status === 'closed' ? 'task-item task-item-completed' : 'task-item'}
-                      aria-current={ticketId === ticket.id ? 'page' : undefined}
+                      aria-current={ticketId === ticket.id || ticketId?.toUpperCase() === ticket.short_id ? 'page' : undefined}
                       onNavigate={(event) => {
                         event.preventDefault();
-                        selectTicket(project.id, ticket.id);
+                        selectTicket(project.id, ticket.short_id);
                       }}
                     >
                       <TaskRailCardContent
@@ -157,7 +157,7 @@ function TicketWorkspace({ projects, project, ticketId, creating }: {
               onCreated={async (ticket) => {
                 const current = new URLSearchParams(window.location.search);
                 if (window.location.pathname === '/tickets' && current.get('project') === project.id && current.get('new') === '1') {
-                  window.history.replaceState(null, '', ticketsHref(project.id, ticket.id));
+                  window.history.replaceState(null, '', ticketsHref(project.id, ticket.short_id));
                 }
                 await refresh();
               }}

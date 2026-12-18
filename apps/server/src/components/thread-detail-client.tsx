@@ -117,7 +117,7 @@ export function ThreadDetailClient({ initialThread }: ThreadDetailClientProps) {
               <dt>{thread.idea_id ? 'Origin' : 'Repository'}</dt>
               <dd>
                 {thread.idea_id ? (
-                  <a href={`/ideas?idea=${thread.idea_id}`}>
+                  <a href={`/ideas?idea=${encodeURIComponent(thread.idea_short_id ?? thread.idea_id)}`}>
                     {thread.idea_short_id} · {thread.project_name}
                   </a>
                 ) : (

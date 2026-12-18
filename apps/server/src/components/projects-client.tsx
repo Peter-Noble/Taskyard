@@ -635,7 +635,7 @@ function ProjectSection({
                       </span>
                     </button>
                     {project.origin_idea_id ? (
-                      <a className="project-origin-link" href={`/ideas?idea=${project.origin_idea_id}`}>
+                      <a className="project-origin-link" href={`/ideas?idea=${encodeURIComponent(project.origin_idea_short_id ?? project.origin_idea_id)}`}>
                         Origin idea {project.origin_idea_short_id}
                       </a>
                     ) : null}

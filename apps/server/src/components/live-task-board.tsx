@@ -106,6 +106,7 @@ async function readError(res: Response): Promise<string> {
 
 type TaskDependency = { taskId: string; dependsOnId: string };
 type ProjectTaskSnapshot = { tasks: Task[]; dependencies: TaskDependency[] };
+export type TaskReference = Pick<Task, 'id' | 'short_id'>;
 
 export function LiveTaskRail({
   projectId,
@@ -116,7 +117,7 @@ export function LiveTaskRail({
 }: {
   projectId: string | null;
   selectedTaskId: string | null;
-  onSelectTask: (taskId: string) => void;
+  onSelectTask: (task: TaskReference) => void;
   onSelectedUpdatedAt?: (updatedAt: string | null) => void;
   filter?: TaskRailFilterState;
 }) {
@@ -216,7 +217,7 @@ export function LiveTaskRail({
           className={`task-item${nested ? ' task-item-dependent' : ''}${task.status === 'completed' ? ' task-item-completed' : ''}`}
           aria-selected={selectedTaskId === task.id}
           aria-expanded={branch ? expanded : undefined}
-          onClick={() => onSelectTask(task.id)}
+          onClick={() => onSelectTask(task)}
         >
           <TaskRailCardContent
             shortId={task.short_id}
@@ -299,9 +300,9 @@ export function LiveTaskDetail({
   composing: boolean;
   refreshKey: number;
   remoteUpdatedAt: string | null;
-  onSelectTask: (taskId: string) => void;
+  onSelectTask: (task: TaskReference) => void;
   onChanged: () => void;
-  onCreated: (taskId: string) => void;
+  onCreated: (task: TaskReference) => void;
   onCancelCreate: () => void;
 }) {
   const projectName = projects.find((project) => project.id === projectId)?.name ?? 'project';
@@ -341,7 +342,7 @@ function CreateTaskForm({
 }: {
   projectId: string | null;
   projectName: string;
-  onCreated: (taskId: string) => void;
+  onCreated: (task: TaskReference) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState('');
@@ -377,7 +378,7 @@ function CreateTaskForm({
       });
       if (!res.ok) throw new Error(await readError(res));
       const data = (await res.json()) as { task: Task };
-      onCreated(data.task.id);
+      onCreated(data.task);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create task');
     } finally {
@@ -591,7 +592,7 @@ function TaskDependencies({
   onChanged,
 }: {
   task: TaskDetail;
-  onSelectTask: (id: string) => void;
+  onSelectTask: (task: TaskReference) => void;
   onChanged: () => Promise<void>;
 }) {
   const [picker, setPicker] = useState<DependencyDirection | null>(null);
@@ -660,7 +661,7 @@ function TaskDependencies({
               <ul className="task-view-statements task-dependency-links">
                 {links.map((link) => (
                   <li key={link.id}>
-                    <button type="button" className="task-view-blocker" onClick={() => onSelectTask(link.id)}>
+                    <button type="button" className="task-view-blocker" onClick={() => onSelectTask(link)}>
                       {link.short_id} · {link.title}
                     </button>
                     <span className={`badge ${badgeClass(link.status)}`}>{statusLabel(link.status)}</span>
@@ -703,7 +704,7 @@ function TaskEditor({
   taskId: string;
   refreshKey: number;
   remoteUpdatedAt: string | null;
-  onSelectTask: (taskId: string) => void;
+  onSelectTask: (task: TaskReference) => void;
   onChanged: () => void;
 }) {
   const person = useSessionPerson();
@@ -942,7 +943,7 @@ function TaskEditor({
               {task.blocked_by.map((dep, index) => (
                 <span key={dep.id}>
                   {index > 0 ? ', ' : null}
-                  <button type="button" className="task-view-blocker" onClick={() => onSelectTask(dep.id)}>
+                  <button type="button" className="task-view-blocker" onClick={() => onSelectTask(dep)}>
                     {dep.short_id}
                   </button>
                 </span>

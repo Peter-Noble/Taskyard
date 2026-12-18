@@ -8,7 +8,7 @@ import { SearchDialog } from '@/components/search-dialog';
 import { ChatStream, StreamHeaderSub } from '@/components/chat-stream';
 import { MachineDock, ThreadRailAside, ThreadRailHead } from '@/components/machine-dock';
 import { NewThreadModal } from '@/components/new-thread-modal';
-import { LiveTaskDetail, LiveTaskRail } from '@/components/live-task-board';
+import { LiveTaskDetail, LiveTaskRail, type TaskReference } from '@/components/live-task-board';
 import { WorkspaceSeams } from '@/components/workspace-seams';
 import { type PanelVisibility } from '@/lib/panel-visibility';
 import { useEventStream } from '@/lib/hooks/use-event-stream';
@@ -116,9 +116,9 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
     if (detailOpen) window.history.replaceState(null, '', '/dashboard');
   }
 
-  function showTaskDetail(taskId: string, urlId = taskId, replace = false) {
-    setResolvedTask({ urlId, id: taskId });
-    const href = `/dashboard?${new URLSearchParams({ task: urlId })}`;
+  function showTaskDetail(task: TaskReference, replace = false) {
+    setResolvedTask({ urlId: task.short_id, id: task.id });
+    const href = `/dashboard?${new URLSearchParams({ task: task.short_id })}`;
     if (href === window.location.pathname + window.location.search) return;
     if (replace) window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
@@ -128,15 +128,15 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
     if (result.type !== 'task') return;
     if (active && !active.project_ids.includes(result.project_id)) selectCollection(null);
     setLiveProjectId(result.project_id);
-    showTaskDetail(result.id, result.short_id);
+    showTaskDetail(result);
   }
 
-  function handleSelectTask(taskId: string) {
-    if (selectedTaskId === taskId) {
+  function handleSelectTask(task: TaskReference) {
+    if (selectedTaskId === task.id) {
       showChat();
       return;
     }
-    showTaskDetail(taskId);
+    showTaskDetail(task);
   }
 
   function handleNewTask() {
@@ -266,9 +266,9 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
                   remoteUpdatedAt={selectedTaskUpdatedAt}
                   onSelectTask={handleSelectTask}
                   onChanged={() => setTaskTick((n) => n + 1)}
-                  onCreated={(id) => {
+                  onCreated={(task) => {
                     if (window.location.pathname === '/dashboard' && new URLSearchParams(window.location.search).get('new') === '1') {
-                      showTaskDetail(id, id, true);
+                      showTaskDetail(task, true);
                     }
                     setTaskTick((n) => n + 1);
                   }}
