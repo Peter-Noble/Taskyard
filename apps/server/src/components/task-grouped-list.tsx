@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import type { Task } from '@taskyard/protocol';
 import { STATUS_OPTIONS, type TaskRailGroupBy } from '@/components/task-rail-filter';
 import { TASK_PRIORITIES, TASK_TYPES } from '@/lib/task-labels';
@@ -28,6 +28,7 @@ export function TaskGroupedList({
 }: {
   groupBy: GroupField;
   tasks: Task[];
+  // The board passes top-level tasks in the selected sort order.
   roots: Task[];
   renderTask: (task: Task) => ReactNode;
 }) {
@@ -47,11 +48,14 @@ export function TaskGroupedList({
       label: options ? options[index]?.label ?? key : task.category?.trim() || 'Uncategorized',
       roots: [],
       count: 1,
-      order: index < 0 ? Number(!key) : index,
+      order: options ? (index < 0 ? Number(!key) : index) : roots.length,
     });
   }
-  for (const task of roots) {
-    groupsByKey.get(taskGroupKey(task, groupBy))?.roots.push(task);
+  for (const [index, task] of roots.entries()) {
+    const group = groupsByKey.get(taskGroupKey(task, groupBy));
+    if (!group) continue;
+    if (groupBy === 'category' && group.roots.length === 0) group.order = index;
+    group.roots.push(task);
   }
   const groups = [...groupsByKey.values()].sort((a, b) =>
     a.order - b.order || a.label.localeCompare(b.label),

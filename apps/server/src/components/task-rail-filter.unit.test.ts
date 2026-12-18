@@ -1,6 +1,9 @@
 import type { Task } from '@taskyard/protocol';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { defaultTaskRailFilter, sortTasksForRail, STATUS_OPTIONS } from './task-rail-filter';
+import { TaskGroupedList } from './task-grouped-list';
+import { defaultTaskRailFilter, sortTasksForRail, STATUS_OPTIONS, type TaskRailSort } from './task-rail-filter';
 
 function task(id: number, overrides: Partial<Task>): Task {
   return {
@@ -42,6 +45,29 @@ describe('sortTasksForRail', () => {
     expect(sortTasksForRail(tasks, defaultTaskRailFilter().sort).map(({ id }) => id))
       .toEqual(['2', '9', '8', '1', '5', '3', '4', '10', '11', '6', '7']);
   });
+});
+
+it('ranks categories by their first top-level task in the selected sort', () => {
+  const tasks = [
+    task(1, { category: 'Accounts', priority: 'low', title: 'Fix billing' }),
+    task(2, { category: 'Accounts', priority: 'critical', parent_id: '1', title: 'Check invoices' }),
+    task(3, { category: 'Web', priority: 'high', title: 'Update navigation' }),
+    task(4, { priority: 'medium', title: 'Review feedback' }),
+  ];
+
+  function categoryOrder(sort: TaskRailSort) {
+    const sorted = sortTasksForRail(tasks, sort);
+    const markup = renderToStaticMarkup(createElement(TaskGroupedList, {
+      groupBy: 'category',
+      tasks: sorted,
+      roots: sorted.filter(({ parent_id }) => parent_id === null),
+      renderTask: ({ title }) => title,
+    }));
+    return [...markup.matchAll(/<section[^>]+aria-label="([^"]+)"/g)].map((match) => match[1]);
+  }
+
+  expect(categoryOrder('priority_desc')).toEqual(['Web', 'Uncategorized', 'Accounts']);
+  expect(categoryOrder('title_asc')).toEqual(['Accounts', 'Uncategorized', 'Web']);
 });
 
 it('lists statuses in workflow order in the task filter', () => {
