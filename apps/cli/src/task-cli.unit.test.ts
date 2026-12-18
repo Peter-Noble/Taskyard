@@ -120,7 +120,12 @@ describe('task decision attribution', () => {
     ['edit', 'D-014', '--choice', 'Revised choice'],
     ['delete', 'D-014'],
   ])('lets a person run decision %s as themselves', async (...args) => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      if (init?.method === 'DELETE') return Response.json({ task: { short_id: 'EX-1' } });
+      if (init?.method === 'POST' || init?.method === 'PATCH') return Response.json({ decision: { id: 'D-014' } });
+      return Response.json({ decisions: [] });
+    });
+    const errorOutput = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
     await run('decision', ...args, '--task', 'EX-1', '--user');
@@ -128,6 +133,7 @@ describe('task decision attribution', () => {
     const url = new URL(String(fetch.mock.calls[0]?.[0]));
     expect(url.pathname).toBe('/api/tasks/EX-1/decisions');
     expect(url.searchParams.get('as_user')).toBe('true');
+    expect(errorOutput).not.toHaveBeenCalled();
   });
 });
 
