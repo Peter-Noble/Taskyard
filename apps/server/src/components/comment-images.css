@@ -1,0 +1,67 @@
+.comment-tray, .comment-view header, .comment-view footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.comment-tray button, .comment-view button {
+  background: transparent;
+  color: inherit;
+  padding: 8px;
+  border: 1px solid var(--border);
+  font: 12px var(--font-mono);
+}
+.comment-set { display: grid; gap: 5px; width: min(100%, 420px); }
+.comment-set > button {
+  border: 0;
+  background: var(--border);
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+  cursor: zoom-in;
+}
+.comment-set > button:hover { filter: brightness(1.1); }
+.comment-set > button:focus-visible { outline-offset: -3px; }
+.comment-set > button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.comment-set.single > button { max-width: 300px; aspect-ratio: 5/3; }
+.task-view-agent .comment-set.single > button { margin-left: auto; }
+.comment-set.mosaic { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.comment-set.mosaic > button { aspect-ratio: 1.9; }
+.comment-set.mosaic > button:first-child:nth-last-of-type(3) { grid-column: span 2; aspect-ratio: 3.8; }
+.comment-set b {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  background: #101018da;
+  border-radius: 20px;
+  color: white;
+}
+.comment-tray { overflow: auto; margin-bottom: 8px; }
+.comment-tray button { white-space: nowrap; }
+.comment-tray img { display: block; width: 56px; height: 48px; object-fit: contain; }
+.comment-view[open] {
+  display: flex;
+  flex-direction: column;
+  background: #111318;
+  color: white;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  padding: 14px;
+}
+.comment-view header span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.comment-view footer { justify-content: center; gap: 18px; }
+.comment-stage { flex: 1; min-height: 0; overflow: auto; margin: 12px 0; }
+.comment-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.comment-stage img.zoom { width: auto; height: auto; max-width: none; max-height: none; margin: auto; }
+
+.comment-set + .chat-msg-body { margin-top: 6px; }
+.task-view-sides .chat-msg:has(.comment-set) { width: min(100%, 420px); flex: none; }
+.comment-tray button, .comment-view button { cursor: pointer; }
+@container (max-width: 430px) {
+  .task-compose-footer { padding: 10px; }
+  .task-compose-footer .btn { padding-inline: 6px; font-size: 12px; }
+}

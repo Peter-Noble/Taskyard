@@ -97,6 +97,9 @@ importers:
 
   apps/server:
     dependencies:
+      sharp:
+        specifier: 0.34.5
+        version: 0.34.5
       '@taskyard/core':
         specifier: workspace:*
         version: link:../../packages/core

@@ -1,5 +1,5 @@
 // Bump this whenever the contract text changes. Keep the revision check in agents-file.unit.test.ts current.
-export const TASK_CLI_CONTRACT_REVISION = 1;
+export const TASK_CLI_CONTRACT_REVISION = 2;
 
 export const TASK_CLI_CONTRACT = `## Taskyard
 
@@ -20,6 +20,8 @@ Persist progress with the \`taskyard task\` CLI. It prints JSON on stdout. The p
 - \`taskyard task status <id> <status>\` — backlog, ready, in_progress, review, merge, waiting, completed, cancelled
 - \`taskyard task status <id> waiting --reason "..."\` — park it for a person or an external blocker
 - \`taskyard task comment <id> "..."\` — what changed, what is left, how the work was completed, and the state you left the project in
+- \`taskyard task comment <id> [text] --image <path>\` — attach up to six JPEG, PNG or WebP files (10 MiB each). Repeat \`--image\` for each file.
+- \`taskyard image get <image-id>\` — print the absolute path to the cached WebP. Use the image IDs in task comment activity from \`taskyard task get <id>\`.
 - \`taskyard task update <id> [--title] [--description] [--assignee]\` — change the task. \`--description\` replaces the brief, which is the work the task asks for
 - \`taskyard task create --title "..." [--parent <id>] [--description "..."]\`
 - \`taskyard task depend <id> --on <other>\`

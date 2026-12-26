@@ -632,5 +632,15 @@ db.transaction(() => {
   `);
 }).immediate();
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS comment_images (
+    id text PRIMARY KEY NOT NULL,
+    activity_id integer NOT NULL REFERENCES task_activity(id) ON DELETE CASCADE,
+    image blob NOT NULL,
+    thumbnail blob NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS comment_images_activity ON comment_images(activity_id);
+`);
+
 console.log('migrate-mvp OK:', dbPath);
 db.close();

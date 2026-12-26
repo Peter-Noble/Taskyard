@@ -9,17 +9,20 @@ export function ChatMessage({
   role = 'system',
   className,
   header,
+  images,
   children,
 }: {
   role?: ChatMessageRole;
   className?: string;
   header?: ReactNode;
+  images?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <article className={`chat-msg ${className ?? `chat-msg-${role}`}`}>
       {header ? <header className="chat-msg-head">{header}</header> : null}
-      <div className="chat-msg-body">{children}</div>
+      {images}
+      {(!images || children) && <div className="chat-msg-body">{children}</div>}
     </article>
   );
 }
@@ -31,6 +34,7 @@ export function ChatCommentComposer({
   onSubmit,
   busy = false,
   maxLength,
+  attachments,
 }: {
   id: string;
   value: string;
@@ -38,7 +42,9 @@ export function ChatCommentComposer({
   onSubmit: (event: FormEvent) => void | Promise<void>;
   busy?: boolean;
   maxLength?: number;
+  attachments?: { button: ReactNode; count: number; add: (files: FileList) => void };
 }) {
+  const canPost = !busy && Boolean(value.trim() || attachments?.count);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -49,7 +55,14 @@ export function ChatCommentComposer({
   }, [value]);
 
   return (
-    <form className="chat-compose" onSubmit={(event) => void onSubmit(event)}>
+    <form className="chat-compose" onSubmit={(event) => void onSubmit(event)}
+      onDragOver={attachments ? event => event.preventDefault() : undefined}
+      onDrop={attachments ? event => {
+        event.preventDefault();
+        if (!busy) attachments.add(event.dataTransfer.files);
+      } : undefined}
+    >
+      {attachments?.button}
       <label className="visually-hidden" htmlFor={id}>
         Add comment
       </label>
@@ -58,12 +71,19 @@ export function ChatCommentComposer({
         id={id}
         className="chat-compose-input"
         value={value}
+        disabled={busy && Boolean(attachments)}
+        onPaste={event => {
+          if (attachments && event.clipboardData.files.length) {
+            event.preventDefault();
+            attachments.add(event.clipboardData.files);
+          }
+        }}
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !event.ctrlKey) return;
           event.preventDefault();
-          if (!busy && value.trim()) event.currentTarget.form?.requestSubmit();
+          if (canPost) event.currentTarget.form?.requestSubmit();
         }}
         placeholder="Add a comment…"
         autoComplete="off"
@@ -72,7 +92,7 @@ export function ChatCommentComposer({
       <button
         type="submit"
         className="btn btn-primary chat-compose-send"
-        disabled={busy || !value.trim()}
+        disabled={!canPost}
       >
         {busy ? 'Posting…' : 'Comment'}
       </button>

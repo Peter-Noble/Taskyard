@@ -1,3 +1,4 @@
+import { commentForm, cachedImage } from './comment-images.js';
 import type {
   AddTaskCommentRequest,
   CreateTaskRequest,
@@ -96,6 +97,10 @@ async function parseJsonBody(res: Response): Promise<unknown> {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit, serverUrl = getServerUrl(), useSession = true): Promise<T> {
+  return await parseJsonBody(await apiResponse(path, init, serverUrl, useSession)) as T;
+}
+
+async function apiResponse(path: string, init?: RequestInit, serverUrl = getServerUrl(), useSession = true) {
   const url = joinUrl(serverUrl, path);
   const token = useSession
     ? process.env.TASKYARD_SESSION_TOKEN || (!process.env.TASKYARD_THREAD_ID ? readCliToken(serverUrl) : undefined)
@@ -106,7 +111,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit, serverUrl = 
       ...init,
       headers: {
         Accept: 'application/json',
-        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(useSession && process.env.TASKYARD_PERSON_ID
           ? { 'x-taskyard-person-id': process.env.TASKYARD_PERSON_ID }
@@ -119,8 +124,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit, serverUrl = 
     throw new TaskCliError(0, { error: `Failed to reach Taskyard server at ${url}: ${message}` });
   }
 
-  const body = await parseJsonBody(res);
-  if (!res.ok) {
+  if (!res.ok && res.status !== 304) {
+    const body = await parseJsonBody(res);
     let errorBody: ApiErrorBody;
     if (typeof body === 'object' && body !== null && 'error' in body) {
       const raw = String((body as ApiErrorBody).error);
@@ -137,7 +142,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit, serverUrl = 
     throw new TaskCliError(res.status, errorBody);
   }
 
-  return body as T;
+  return res;
 }
 
 export function requireEnv(name: string): string {
@@ -211,6 +216,7 @@ function formatPretty(data: unknown): string {
       for (const item of task.activity) {
         if (item.type === 'comment') {
           lines.push(`  [${item.created_at}] ${item.actor}: ${item.text}`);
+          for (const image of item.images ?? []) lines.push(`    taskyard image get ${image.id}`);
         } else if (item.type === 'status_change') {
           lines.push(`  [${item.created_at}] ${item.actor}: ${item.from} → ${item.to}`);
         } else {
@@ -261,7 +267,7 @@ function formatPretty(data: unknown): string {
   if ('activity' in data) {
     const { activity } = data as AddCommentResponse;
     if (activity.type === 'comment') {
-      return `[${activity.created_at}] ${activity.actor}: ${activity.text}`;
+      return [`[${activity.created_at}] ${activity.actor}: ${activity.text}`, ...(activity.images ?? []).map(image => `taskyard image get ${image.id}`)].join('\n');
     }
     if (activity.type === 'status_change') {
       return `[${activity.created_at}] ${activity.actor}: ${activity.from} → ${activity.to}`;
@@ -605,14 +611,24 @@ export async function cmdSync(opts: { dir?: string; server?: string }, pretty: b
   writeOutput({ decisions_file: decisionsFilePath(context.workspace), synced }, pretty);
 }
 
-export async function cmdComment(id: string, text: string, pretty: boolean, asUser = false): Promise<void> {
+export async function cmdImageGet(id: string) {
+  const { serverUrl, workspace, projectId } = resolveProjectContext();
+  if (!workspace || !projectId) throw new Error('Run inside a Taskyard project.');
+  const account = process.env.TASKYARD_PERSON_ID || process.env.TASKYARD_SESSION_TOKEN || readCliToken(serverUrl) || '';
+  const file = await cachedImage(workspace, [serverUrl, projectId, account], id, headers =>
+    apiResponse(`/api/images/${encodeURIComponent(id)}?project_id=${encodeURIComponent(projectId)}`, { headers }));
+  process.stdout.write(file + '\n');
+}
+
+export async function cmdComment(id: string, text: string, pretty: boolean, asUser = false, files: string[] = []): Promise<void> {
+  if (!text.trim() && !files.length) throw new Error('Provide comment text or --image <path>.');
   const body: AddTaskCommentRequest = { text };
   if (asUser) body.as_user = true;
   const data = await apiFetch<AddCommentResponse>(
     `/api/tasks/${encodeURIComponent(id)}/comments`,
     {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: files.length ? commentForm(files, body) : JSON.stringify(body),
     },
   );
   writeOutput(data, pretty);

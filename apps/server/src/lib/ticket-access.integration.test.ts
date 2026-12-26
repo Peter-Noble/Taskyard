@@ -1,3 +1,6 @@
+import sharp from 'sharp';
+import * as taskComments from '@/app/api/tasks/[id]/comments/route';
+import * as images from '@/app/api/images/[id]/route';
 import { createIdea, createSession, createTask, getDb, getProjectRole, getTaskById, personFromToken, pollCliLogin, startCliLogin } from '@taskyard/core';
 import { people, threads } from '@taskyard/db';
 import { createTestDb, type TestDbContext } from '@taskyard/test-utils';
@@ -82,6 +85,46 @@ describe('ticket and project access', () => {
     expect(res.status).toBe(201);
     return (await res.json()).ticket.id as string;
   }
+
+  it('stores ordered image-only task comments and restricts both image sizes to staff', async () => {
+    const owner = account('owner');
+    const projectId = await addProject(owner, 'Pictures');
+    const other = account('other');
+    await grant(owner, await addProject(owner, 'Other'), 'other', 'member');
+    const created = createTask(context.db, { project_id: projectId, title: 'Review' });
+    const endpoint = '/api/tasks/' + created.short_id;
+    const png = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: 'red' } }).png().toBuffer();
+    const post = (files: Buffer[]) => {
+      const form = new FormData();
+      files.forEach(file => form.append('image', new Blob([new Uint8Array(file)], { type: 'image/png' }), 'test.png'));
+      return taskComments.POST(new Request('http://localhost' + endpoint + '/comments', {
+        method: 'POST', headers: { Cookie: 'taskyard_session=' + owner }, body: form,
+      }), params(created.short_id));
+    };
+    expect((await post([png, Buffer.from('invalid')])).status).toBe(400);
+    expect((await post(Array(7).fill(png))).status).toBe(400);
+    const response = await post([png, png]);
+    expect(response.status).toBe(201);
+    const { activity } = await response.json();
+    expect(activity.text).toBe('');
+    expect(activity.images).toHaveLength(2);
+    const { id } = activity.images[0];
+    expect(activity.images[1].id).not.toBe(id);
+    expect(activity.images[0]).toMatchObject({ width: 2048, height: 1024 });
+    const detail = await task.GET(request(endpoint, owner), params(created.short_id));
+    expect((await detail.json()).task.activity.filter((a: { type: string }) => a.type === 'comment')).toEqual([activity]);
+    for (const suffix of ['', '?thumbnail']) {
+      const url = '/api/images/' + id + suffix;
+      expect((await images.GET(request(url, other), params(id))).status).toBe(404);
+      const result = await images.GET(request(url, owner), params(id));
+      expect(result.status).toBe(200);
+      const meta = await sharp(Buffer.from(await result.arrayBuffer())).metadata();
+      expect(meta).toMatchObject({ width: suffix ? 480 : 2048, format: 'webp' });
+      const check = request(url, owner);
+      check.headers.set('If-None-Match', result.headers.get('ETag')!);
+      expect((await images.GET(check, params(id))).status).toBe(304);
+    }
+  });
 
   it('records CLI task and idea activity under the session actor unless personally attributed', async () => {
     const owner = account('owner');
