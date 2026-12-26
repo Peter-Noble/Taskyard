@@ -136,9 +136,20 @@ export type TaskDecision = {
   created_at: string;
 };
 
+export const MAX_COMMENT_IMAGES = 6;
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const COMMENT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export type CommentImage = {
+  id: string;
+  width: number;
+  height: number;
+  bytes: number;
+};
+
 export type TaskActivity =
   | {
       type: 'comment';
+      images?: CommentImage[];
       actor: string;
       text: string;
       created_at: string;

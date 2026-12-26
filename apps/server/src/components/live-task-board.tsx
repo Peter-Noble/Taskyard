@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
+import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
 import { useSessionPerson } from '@/components/providers';
 import {
@@ -325,6 +327,7 @@ export function LiveTaskDetail({
   }
   return (
     <TaskEditor
+      key={taskId}
       taskId={taskId}
       refreshKey={refreshKey}
       remoteUpdatedAt={remoteUpdatedAt}
@@ -714,6 +717,8 @@ function TaskEditor({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [waitingForReason, setWaitingForReason] = useState(false);
   const [waitReason, setWaitReason] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
   const [comment, setComment] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
@@ -853,22 +858,38 @@ function TaskEditor({
     if (!ok) setBriefEditing(true);
   }
 
+  function attach(list: FileList) {
+    const added = Array.from(list);
+    if (files.length + added.length > MAX_COMMENT_IMAGES) return setError('Attach up to six images.');
+    if (added.some(file => !COMMENT_IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES)) {
+      return setError('Choose JPEG, PNG or WebP images up to 10 MiB each.');
+    }
+    setError(null);
+    setFiles([...files, ...added]);
+  }
+
   async function sendComment(event: FormEvent) {
     event.preventDefault();
-    if (commentSubmittingRef.current || !comment.trim()) return;
+    if (commentSubmittingRef.current || (!comment.trim() && !files.length)) return;
     commentSubmittingRef.current = true;
     setCommentBusy(true);
     setError(null);
     try {
+      const form = new FormData();
+      form.set('text', comment);
+      files.forEach(file => form.append('image', file));
       const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: comment }),
+        ...(files.length ? { body: form } : {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: comment }),
+        }),
       });
       if (!res.ok) {
         setError(await readError(res));
         return;
       }
+      setFiles([]);
       setComment('');
       onChanged();
     } catch (err) {
@@ -1079,9 +1100,10 @@ function TaskEditor({
                 <ChatMessage
                   key={`${item.created_at}-${index}`}
                   className={isMine(item.actor, person?.displayName ?? null) ? 'task-view-mine' : 'task-view-agent'}
+                  images={item.images?.length ? <CommentImages images={item.images} /> : null}
                   header={<>{displayActor(item.actor)} · {new Date(item.created_at).toLocaleString()}</>}
                 >
-                  <MarkdownMessage text={item.text} />
+                  {item.text && <MarkdownMessage text={item.text} />}
                 </ChatMessage>
               );
             }
@@ -1116,7 +1138,25 @@ function TaskEditor({
           })}
         </div>
         <footer className="task-compose-footer">
+          <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
+            onChange={event => {
+              if (event.target.files) attach(event.target.files);
+              event.target.value = '';
+            }}
+          />
+          {files.length > 0 && <div className="comment-tray">
+            {files.map((file, i) => (
+              <DraftImage key={i} file={file} busy={commentBusy}
+                remove={() => setFiles(files.filter((_, index) => i !== index))} />
+            ))}
+          </div>}
           <ChatCommentComposer
+            attachments={{
+              add: attach,
+              count: files.length,
+              button: <button className="btn btn-ghost" type="button" disabled={commentBusy}
+                onClick={() => picker.current?.click()}>+ Images</button>,
+            }}
             id="live-task-comment"
             value={comment}
             onChange={setComment}

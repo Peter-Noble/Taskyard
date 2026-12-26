@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const machines = sqliteTable('machines', {
   id: text('id').primaryKey(),
@@ -117,6 +117,13 @@ export const taskActivity = sqliteTable('task_activity', {
   payload: text('payload').notNull(),
   timestamp: integer('timestamp', { mode: 'timestamp' }).$defaultFn(() => new Date()),
 });
+
+export const commentImages = sqliteTable('comment_images', {
+  id: text('id').primaryKey(),
+  activityId: integer('activity_id').notNull().references(() => taskActivity.id, { onDelete: 'cascade' }),
+  image: blob('image', { mode: 'buffer' }).notNull(),
+  thumbnail: blob('thumbnail', { mode: 'buffer' }).notNull(),
+}, table => [index('comment_images_activity').on(table.activityId)]);
 
 export const ideas = sqliteTable(
   'ideas',

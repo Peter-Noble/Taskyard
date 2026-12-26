@@ -144,6 +144,7 @@ export function formatTaskActivity(row: TaskActivityRow): TaskActivity {
   if (row.kind === 'comment') {
     return {
       type: 'comment',
+      ...(Array.isArray(payload.images) ? { images: payload.images } : {}),
       actor: row.actor,
       text: typeof payload.text === 'string' ? payload.text : '',
       created_at,
