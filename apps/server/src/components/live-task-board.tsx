@@ -60,7 +60,7 @@ function statusLabel(status: TaskStatus): string {
     case 'backlog':
       return 'Backlog';
     case 'ready':
-      return 'Ready';
+      return 'Ready for agent';
     case 'in_progress':
       return 'In progress';
     case 'review':

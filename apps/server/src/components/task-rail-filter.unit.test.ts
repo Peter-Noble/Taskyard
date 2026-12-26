@@ -76,7 +76,7 @@ it('lists statuses in workflow order in the task filter', () => {
     'Ready to merge',
     'Ready to review',
     'In progress',
-    'Ready',
+    'Ready for agent',
     'Backlog',
     'Completed',
     'Cancelled',

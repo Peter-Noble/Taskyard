@@ -60,7 +60,7 @@ function ProjectBadges({ project, muted }: { project: Project; muted?: boolean }
   const open =
     counts.backlog + counts.ready + counts.in_progress + counts.review + counts.merge + counts.waiting;
   const taskBadges = [
-    counts.ready > 0 ? { key: 'ready', className: 'badge-task-ready', label: `${counts.ready} ready` } : null,
+    counts.ready > 0 ? { key: 'ready', className: 'badge-task-ready', label: `${counts.ready} ready for agent` } : null,
     counts.in_progress > 0
       ? { key: 'progress', className: 'badge-task-progress', label: `${counts.in_progress} in progress` }
       : null,
@@ -433,7 +433,7 @@ function ProjectRow({
           <dd>{initial.active_threads ?? 0}</dd>
         </div>
         <div>
-          <dt>Ready</dt>
+          <dt>Ready for agent</dt>
           <dd>{counts.ready}</dd>
         </div>
         <div>
