@@ -39,6 +39,10 @@ export const projects = sqliteTable('projects', {
   createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
 });
 
+export const dataMigrations = sqliteTable('data_migrations', {
+  name: text('name').primaryKey(),
+});
+
 export const tasks = sqliteTable(
   'tasks',
   {
@@ -51,10 +55,10 @@ export const tasks = sqliteTable(
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     status: text('status', {
-      enum: ['backlog', 'ready', 'in_progress', 'review', 'merge', 'waiting', 'completed', 'cancelled'],
+      enum: ['backlog', 'open', 'ready', 'in_progress', 'review', 'merge', 'waiting', 'completed', 'cancelled'],
     })
       .notNull()
-      .default('ready'),
+      .default('open'),
     // D-008 — fixed Type / Priority; Category is free text (grouping stays TA-27)
     taskType: text('task_type', {
       enum: ['feature', 'bug', 'documentation', 'thought', 'design'],

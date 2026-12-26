@@ -150,6 +150,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   categorySuggestions = [],
   allowedTypes,
   showPriority = true,
+  children,
   showCategory = true,
   allowUnsetPriority = false,
 }: {
@@ -158,6 +159,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   categorySuggestions?: string[];
   allowedTypes?: readonly TaskType[];
   showPriority?: boolean;
+  children?: React.ReactNode;
   showCategory?: boolean;
   allowUnsetPriority?: boolean;
 }) {
@@ -214,6 +216,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
           />
         </label>
       ) : null}
+      {children}
     </div>
   );
 }

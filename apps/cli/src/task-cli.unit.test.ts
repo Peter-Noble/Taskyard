@@ -90,11 +90,11 @@ describe('task labels', () => {
     const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
     await run('create', '--project', 'proj-1', '--title', 'Login issue',
-      '--type', 'bug', '--priority', 'high', '--category', 'CLI auth', '--pretty');
+      '--type', 'bug', '--priority', 'high', '--category', 'CLI auth', '--status', 'ready', '--pretty');
     const create = fetch.mock.calls[0]?.[1];
     expect(create?.method).toBe('POST');
     expect(JSON.parse(create?.body as string)).toEqual({
-      project_id: 'proj-1', title: 'Login issue', task_type: 'bug', priority: 'high', category: 'CLI auth',
+      project_id: 'proj-1', title: 'Login issue', status: 'ready', task_type: 'bug', priority: 'high', category: 'CLI auth',
     });
     expect(output.mock.calls[0]?.[0]).toContain('type: bug\npriority: high\ncategory: CLI auth');
 

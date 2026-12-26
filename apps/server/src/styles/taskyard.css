@@ -1300,6 +1300,7 @@ a:hover {
   border-color: var(--border);
 }
 
+.badge-task-open,
 .badge-task-backlog {
   color: var(--muted);
   background: transparent;

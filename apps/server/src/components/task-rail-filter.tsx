@@ -12,6 +12,7 @@ export const STATUS_OPTIONS: Array<{ id: TaskStatus; label: string }> = [
   { id: 'review', label: 'Ready to review' },
   { id: 'in_progress', label: 'In progress' },
   { id: 'ready', label: 'Ready for agent' },
+  { id: 'open', label: 'Open' },
   { id: 'backlog', label: 'Backlog' },
   { id: 'completed', label: 'Completed' },
   { id: 'cancelled', label: 'Cancelled' },

@@ -20,6 +20,7 @@ export type { Task, TaskActivity, TaskDetail, TaskStatus };
 
 export const TASK_STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',
@@ -308,6 +309,7 @@ type TaskLabelOptions = {
 export async function cmdCreate(
   opts: {
     title: string;
+    status?: TaskStatus;
     parent?: string;
     project?: string;
     description?: string;
@@ -319,6 +321,7 @@ export async function cmdCreate(
 
   const body: CreateTaskRequest = {
     title: opts.title,
+    status: opts.status,
     project_id: projectId,
     task_type: opts.type,
     priority: opts.priority,

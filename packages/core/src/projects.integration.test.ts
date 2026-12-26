@@ -27,6 +27,7 @@ describe('project order', () => {
       const alpha = after.find((project) => project.id === first.id);
       expect(alpha?.task_counts).toEqual({
         backlog: 0,
+        open: 0,
         ready: 1,
         in_progress: 0,
         review: 1,

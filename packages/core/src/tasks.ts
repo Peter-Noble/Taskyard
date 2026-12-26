@@ -37,6 +37,7 @@ export class TaskError extends Error {
 
 const TASK_STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',
@@ -48,6 +49,7 @@ const TASK_STATUSES: TaskStatus[] = [
 
 const OPEN_DEPENDENCY_STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',
@@ -444,7 +446,7 @@ export function createTask(db: TaskyardDb, req: CreateTaskRequest, actor = 'user
     parentUuid = parent.id;
   }
 
-  const status = req.status ? assertTaskStatus(req.status) : 'ready';
+  const status = req.status ? assertTaskStatus(req.status) : 'open';
   const taskType = req.task_type ? assertTaskType(req.task_type) : 'feature';
   const priority = req.priority ? assertTaskPriority(req.priority) : 'medium';
   const category = normalizeCategory(req.category);

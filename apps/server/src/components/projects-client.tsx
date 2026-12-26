@@ -21,7 +21,7 @@ function repoMeta(project: Project): string {
 
 function taskCounts(project: Project): ProjectTaskCounts {
   return (
-    project.task_counts ?? { backlog: 0, ready: 0, in_progress: 0, review: 0, merge: 0, waiting: 0 }
+    project.task_counts ?? { backlog: 0, open: 0, ready: 0, in_progress: 0, review: 0, merge: 0, waiting: 0 }
   );
 }
 
@@ -58,8 +58,9 @@ function GripIcon() {
 function ProjectBadges({ project, muted }: { project: Project; muted?: boolean }) {
   const counts = taskCounts(project);
   const open =
-    counts.backlog + counts.ready + counts.in_progress + counts.review + counts.merge + counts.waiting;
+    counts.backlog + counts.open + counts.ready + counts.in_progress + counts.review + counts.merge + counts.waiting;
   const taskBadges = [
+    counts.open > 0 ? { key: 'open', className: 'badge-task-open', label: `${counts.open} open` } : null,
     counts.ready > 0 ? { key: 'ready', className: 'badge-task-ready', label: `${counts.ready} ready for agent` } : null,
     counts.in_progress > 0
       ? { key: 'progress', className: 'badge-task-progress', label: `${counts.in_progress} in progress` }
@@ -431,6 +432,10 @@ function ProjectRow({
         <div>
           <dt>Active threads</dt>
           <dd>{initial.active_threads ?? 0}</dd>
+        </div>
+        <div>
+          <dt>Open</dt>
+          <dd>{counts.open}</dd>
         </div>
         <div>
           <dt>Ready for agent</dt>

@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { taskActivity } from '@taskyard/db';
@@ -41,6 +43,28 @@ describe('task board', () => {
     expect(prompt).toContain('`review` when `TASKYARD_SESSION=autonomous`');
   });
 
+  it('moves legacy ready tasks to open only once and preserves later approvals', { timeout: 20000 }, () => {
+    const ctx = createTestDb();
+    try {
+      const project = createProject(ctx.db, { name: 'Migration' });
+      const task = createTask(ctx.db, { project_id: project.id, title: 'Legacy', status: 'ready' });
+      const waiting = createTask(ctx.db, { project_id: project.id, title: 'Paused', status: 'waiting' });
+      const migrate = () => execFileSync(process.execPath, [
+        fileURLToPath(new URL('../../db/scripts/migrate-mvp.mjs', import.meta.url)),
+      ], { env: { ...process.env, TASKYARD_DB_PATH: ctx.path } });
+      ctx.sqlite.prepare('DELETE FROM data_migrations WHERE name = ?').run('task-open-default');
+      migrate();
+      expect(getTaskDetail(ctx.db, task.id)?.status).toBe('open');
+      expect(getTaskDetail(ctx.db, waiting.id)?.status).toBe('waiting');
+      expect(nextTask(ctx.db, project.id)).toBeNull();
+      updateTask(ctx.db, task.id, { status: 'ready' });
+      migrate();
+      expect(nextTask(ctx.db, project.id)?.id).toBe(task.id);
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
   it('assigns short ids, claims, dependencies, and exports decisions after completion', () => {
     const ctx = createTestDb();
     try {
@@ -54,7 +78,13 @@ describe('task board', () => {
       });
 
       expect(first.short_id).toBe('TA-1');
-      expect(first.status).toBe('ready');
+      expect(first.status).toBe('open');
+      expect(nextTask(ctx.db, project.id)).toBeNull();
+      expect(() => claimTask(ctx.db, first.id, 'agent-a')).toThrow(/must be ready/);
+      updateTask(ctx.db, second.id, { status: 'ready' });
+      addTaskDependency(ctx.db, second.id, first.id);
+      expect(nextTask(ctx.db, project.id)).toBeNull();
+      updateTask(ctx.db, first.id, { status: 'ready' });
       expect(first.task_type).toBe('feature');
       expect(first.priority).toBe('medium');
       expect(first.category).toBeNull();
@@ -70,7 +100,6 @@ describe('task board', () => {
       expect(labeled?.priority).toBe('critical');
       expect(labeled?.category).toBe('Performance');
 
-      addTaskDependency(ctx.db, second.short_id, first.short_id);
       expect(nextTask(ctx.db, project.id)?.short_id).toBe('TA-1');
       expect(() => claimTask(ctx.db, 'TA-2', 'agent-a')).toThrow(/blocked by TA-1/);
 
@@ -200,7 +229,7 @@ describe('task board', () => {
     try {
       const project = createProject(ctx.db, { name: 'Taskyard' });
       const done = createTask(ctx.db, { project_id: project.id, title: 'Finished work' });
-      const follower = createTask(ctx.db, { project_id: project.id, title: 'Follows the review' });
+      const follower = createTask(ctx.db, { project_id: project.id, title: 'Follows the review', status: 'ready' });
       updateTask(ctx.db, done.short_id, { status: 'review' });
       addTaskDependency(ctx.db, follower.short_id, done.short_id);
       expect(nextTask(ctx.db, project.id)).toBeNull();
@@ -216,9 +245,9 @@ describe('task board', () => {
     const ctx = createTestDb();
     try {
       const project = createProject(ctx.db, { name: 'Taskyard' });
-      const older = createTask(ctx.db, { project_id: project.id, title: 'Older ready work' });
-      const approved = createTask(ctx.db, { project_id: project.id, title: 'Approved work' });
-      const follower = createTask(ctx.db, { project_id: project.id, title: 'Follows the merge' });
+      const older = createTask(ctx.db, { project_id: project.id, title: 'Older ready work', status: 'ready' });
+      const approved = createTask(ctx.db, { project_id: project.id, title: 'Approved work', status: 'ready' });
+      const follower = createTask(ctx.db, { project_id: project.id, title: 'Follows the merge', status: 'ready' });
 
       claimTask(ctx.db, approved.short_id, 'agent-a');
       updateTask(ctx.db, approved.short_id, { status: 'merge' });

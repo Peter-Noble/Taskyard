@@ -1,6 +1,6 @@
 <!-- taskyard:start -->
-<!-- taskyard:contract fef41b5b2df5 -->
-<!-- taskyard:contract-revision 2 -->
+<!-- taskyard:contract a1004cd1beb6 -->
+<!-- taskyard:contract-revision 3 -->
 ## Taskyard
 
 A short id in the user's message, such as `TA-14`, is a task in this project. Run `taskyard task get <id>` and use that JSON as the spec before any other lookup. Then `taskyard task claim <id>` before editing code. Use `show-thread` when the user means the task already bound to this thread, and `task next` when they ask for the next task.
@@ -17,17 +17,17 @@ Persist progress with the `taskyard task` CLI. It prints JSON on stdout. The pro
 - `taskyard task next` — oldest ready or merge, unblocked, unclaimed task; merge tasks go first
 - `taskyard task get <id>` — task, children, dependencies, decisions, and activity
 - `taskyard task claim <id>` — take a ready or merge task; fails if someone else holds it or it is blocked
-- `taskyard task status <id> <status>` — backlog, ready, in_progress, review, merge, waiting, completed, cancelled
+- `taskyard task status <id> <status>` — backlog, open, ready, in_progress, review, merge, waiting, completed, cancelled
 - `taskyard task status <id> waiting --reason "..."` — park it for a person or an external blocker
 - `taskyard task comment <id> "..."` — what changed, what is left, how the work was completed, and the state you left the project in
 - `taskyard task comment <id> [text] --image <path>` — attach up to six JPEG, PNG or WebP files (10 MiB each). Repeat `--image` for each file.
 - `taskyard image get <image-id>` — print the absolute path to the cached WebP. Use the image IDs in task comment activity from `taskyard task get <id>`.
 - `taskyard task update <id> [--title] [--description] [--assignee]` — change the task. `--description` replaces the brief, which is the work the task asks for
-- `taskyard task create --title "..." [--parent <id>] [--description "..."]`
+- `taskyard task create --title "..." [--parent <id>] [--description "..."] [--status <status>]`
 - `taskyard task depend <id> --on <other>`
 - `taskyard task decision add --task <id> --choice "..."` — one statement for a non-obvious choice that is still true after the task
 
-Claim a task before you start it. `ready` means an agent may claim it. `review` means the work is finished and a person should look. `merge` means the person approved the work and any agent may claim it to merge the branch. `task next` returns `merge` tasks before `ready` ones, so a task in `review` waits for a person. `review` and `merge` tasks still block anything that depends on them.
+New tasks default to `open` and need direction before an agent can claim them. Claim a task before you start it. `ready` means an agent may claim it. `review` means the work is finished and a person should look. `merge` means the person approved the work and any agent may claim it to merge the branch. `task next` returns `merge` tasks before `ready` ones, so a task in `review` waits for a person. `review` and `merge` tasks still block anything that depends on them.
 
 One task is one branch named after the task, such as `ta-14-short-slug`. If `git status` is clean and no other task in this project is `in_progress`, create the branch in this checkout and work here. If the tree is dirty or another task is in progress, stop and tell the user; never stash or discard changes you did not make. Commit on the task branch as you finish; a fix you had to make along the way goes in its own commit. Branching and committing on the task branch are pre-approved; ask before push, reset, rebase, or merging into the default branch. If you park an unfinished task, keep the branch and name it in the task comment so the next session can pick it up.
 

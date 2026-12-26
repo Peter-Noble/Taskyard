@@ -137,7 +137,7 @@ describe('ticket and project access', () => {
     });
 
     const createdTask = await tasks.POST(cli('/api/tasks', {
-      project_id: projectId, title: 'A task', description: 'Initial brief',
+      project_id: projectId, title: 'A task', status: 'ready', description: 'Initial brief',
     }));
     expect(createdTask.status).toBe(201);
     const taskId = (await createdTask.json()).task.id;
@@ -385,7 +385,7 @@ describe('ticket and project access', () => {
       expect((await updated.json()).ticket).toMatchObject({ status, task: createdTicket.task });
     }
     expect(getTaskById(context.db, createdTicket.task.id)).toMatchObject({
-      status: 'ready', task_type: 'documentation', priority: 'high',
+      status: 'open', task_type: 'documentation', priority: 'high',
     });
     const guestView = (await (await ticket.GET(request('/api/tickets/id', guest), params(reportId))).json()).ticket;
     expect(guestView.comments.map((comment: { author: string }) => comment.author)).toEqual(['mixed', 'owner']);
