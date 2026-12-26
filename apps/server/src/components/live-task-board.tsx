@@ -160,6 +160,9 @@ export function LiveTaskRail({
     onSelectedUpdatedAt(match?.updated_at ?? null);
   }, [tasks, selectedTaskId, onSelectedUpdatedAt]);
 
+  const [expansion, setExpansion] = useState<Record<string, boolean>>({});
+  useEffect(() => setExpansion({}), [projectId, selectedTaskId]);
+
   const filtered = filter
     ? tasks.filter((task) => taskPassesRailFilter(task, filter))
     : tasks.filter((task) => task.status !== 'cancelled');
@@ -208,7 +211,8 @@ export function LiveTaskRail({
         pending.push(...(childrenByTask.get(child.id) ?? []));
       }
     }
-    const expanded = branch && (selectedTaskId === task.id || containsSelection);
+    const pathKey = JSON.stringify(path);
+    const expanded = branch && (expansion[pathKey] ?? (selectedTaskId === task.id || containsSelection));
     const indicatorLabel = waiting > 0
       ? `${waiting} related task${waiting === 1 ? '' : 's'} waiting`
       : 'Has related tasks';
@@ -218,7 +222,6 @@ export function LiveTaskRail({
           type="button"
           className={`task-item${nested ? ' task-item-dependent' : ''}${task.status === 'completed' ? ' task-item-completed' : ''}`}
           aria-selected={selectedTaskId === task.id}
-          aria-expanded={branch ? expanded : undefined}
           onClick={() => onSelectTask(task)}
         >
           <TaskRailCardContent
@@ -231,15 +234,17 @@ export function LiveTaskRail({
           >
             {task.blocked ? <span className="badge badge-task-waiting">Blocked</span> : null}
           </TaskRailCardContent>
-          {branch ? (
-            <span
-              className={`task-blocks-indicator${waiting > 0 ? ' task-blocks-indicator-waiting' : ''}`}
-              role="img"
-              aria-label={indicatorLabel}
-              title={indicatorLabel}
-            />
-          ) : null}
         </button>
+        {branch ? (
+          <button
+            type="button"
+            className={`task-blocks-indicator${waiting > 0 ? ' task-blocks-indicator-waiting' : ''}`}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${task.short_id}. ${indicatorLabel}`}
+            onClick={() => setExpansion((prev) => ({ ...prev, [pathKey]: !expanded }))}
+            title={indicatorLabel}
+          />
+        ) : null}
         {expanded ? (
           <div className="task-deps-rail" role="group" aria-label={`Tasks related to ${task.short_id}`}>
             {children.map((child) => renderTask(child, path))}

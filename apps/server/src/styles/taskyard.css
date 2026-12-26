@@ -535,8 +535,16 @@ a:hover {
 }
 
 .task-item-wrap {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.task-item-wrap > .task-item {
+  grid-area: 1 / 1;
+}
+
+.task-item:has(+ .task-blocks-indicator) {
+  padding-right: 44px;
 }
 
 .task-deps-rail {
@@ -619,20 +627,25 @@ a:hover {
 }
 
 .task-blocks-indicator {
+  grid-area: 1 / 1;
+  place-self: end;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.task-blocks-indicator::before {
+  content: "";
   position: absolute;
   right: var(--space-3);
   bottom: var(--space-3);
   width: 6px;
   height: 6px;
   border: 1px solid var(--muted);
-  background: transparent;
   transform: rotate(45deg);
-  pointer-events: none;
-}
-
-.task-item[aria-selected="true"] .task-blocks-indicator {
-  border-color: var(--fg);
-  background: var(--fg);
 }
 
 .live-task-rail .task-deps-rail {
@@ -655,16 +668,12 @@ a:hover {
   pointer-events: none;
 }
 
-.live-task-rail .task-blocks-indicator {
-  pointer-events: auto;
-}
-
-.live-task-rail .task-item[aria-expanded="true"] > .task-blocks-indicator {
+.task-blocks-indicator[aria-expanded="true"]::before {
   border-color: var(--fg);
   background: var(--fg);
 }
 
-.live-task-rail .task-item[aria-expanded="false"] > .task-blocks-indicator-waiting {
+.task-blocks-indicator-waiting[aria-expanded="false"]::before {
   border-color: var(--waiting);
   background: oklch(82% 0.16 85);
 }
