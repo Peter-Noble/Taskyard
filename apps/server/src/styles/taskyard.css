@@ -3195,7 +3195,7 @@ html:has(body.launcher-page) {
 
 .task-view-sides .task-view-mine,
 .task-view-sides .task-view-agent {
-  max-width: 36rem;
+  max-width: min(100%, 36rem);
 }
 
 .task-view-sides .task-view-mine {
