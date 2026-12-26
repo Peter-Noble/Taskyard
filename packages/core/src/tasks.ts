@@ -1,4 +1,4 @@
-import { projects, taskActivity, taskDecisions, taskDependencies, tasks } from '@taskyard/db';
+import { commentImages, projects, taskActivity, taskDecisions, taskDependencies, tasks } from '@taskyard/db';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { TaskyardDb } from '@taskyard/db';
@@ -559,31 +559,39 @@ export function updateTask(
   return getTaskById(db, existing.id);
 }
 
-export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRequest) {
+export type PreparedImage = { image: Buffer; thumbnail: Buffer; width: number; height: number };
+
+export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRequest, files: PreparedImage[] = []) {
   const existing = getTaskRow(db, id);
   if (!existing) return null;
-
   const text = req.text.trim();
-  if (!text) throw new TaskError('text is required');
-
-  const actor = req.actor?.trim() || 'user';
+  if (!text && !files.length) throw new TaskError('text is required');
+  const images = files.map(({ image, width, height }) => ({
+    id: randomUUID(), width, height, bytes: image.length,
+  }));
   const now = new Date();
-
-  const inserted = db
-    .insert(taskActivity)
-    .values({
+  return db.transaction(tx => {
+    const inserted = tx.insert(taskActivity).values({
       taskId: existing.id,
       kind: 'comment',
-      actor,
-      payload: JSON.stringify({ text }),
+      actor: req.actor?.trim() || 'user',
+      payload: JSON.stringify({ text, images: images.length ? images : undefined }),
       timestamp: now,
-    })
-    .returning()
-    .get();
+    }).returning().get();
+    files.forEach(({ image, thumbnail }, i) => {
+      tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
+    });
+    tx.update(tasks).set({ updatedAt: now }).where(eq(tasks.id, existing.id)).run();
+    return formatTaskActivity(inserted);
+  });
+}
 
-  db.update(tasks).set({ updatedAt: now }).where(eq(tasks.id, existing.id)).run();
-
-  return formatTaskActivity(inserted!);
+export function getCommentImage(db: TaskyardDb, id: string, projectIds: string[], thumbnail: boolean) {
+  return db.select({ projectId: tasks.projectId, data: thumbnail ? commentImages.thumbnail : commentImages.image })
+    .from(commentImages)
+    .innerJoin(taskActivity, eq(commentImages.activityId, taskActivity.id))
+    .innerJoin(tasks, eq(taskActivity.taskId, tasks.id))
+    .where(and(eq(commentImages.id, id), inArray(tasks.projectId, projectIds))).get();
 }
 
 function incompleteBlockers(db: TaskyardDb, taskId: string): TaskLink[] {

@@ -240,3 +240,54 @@ describe('task decision list', () => {
     expect(output).toHaveBeenNthCalledWith(2, 'D-014\tEX-1\taccepted\tKeep the title\n  It fits\n');
   });
 });
+
+describe('task images', () => {
+  it('sends repeated images without text and lets fetch set the multipart boundary', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ty-upload-'));
+    try {
+      const file = path.join(dir, 'test.png');
+      fs.writeFileSync(file, 'example');
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) =>
+        init?.method === 'POST' ? Response.json({ activity: {} }) : Response.json({ decisions: [] }));
+      await run('comment', 'EX-1', '--image', file, '--image', file, '--user');
+      const init = fetch.mock.calls[0]![1]!;
+      const form = init.body as FormData;
+      expect(new Headers(init.headers).has('Content-Type')).toBe(false);
+      expect(form.get('text')).toBe('');
+      expect(form.get('as_user')).toBe('true');
+      expect(form.getAll('image')).toHaveLength(2);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('checks access on reuse and repairs corrupted cached images', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ty-images-'));
+    try {
+      vi.stubEnv('TASKYARD_WORKSPACE', root);
+      fs.mkdirSync(path.join(root, '.taskyard'));
+      fs.writeFileSync(path.join(root, '.taskyard', 'project.json'), JSON.stringify({ project_id: 'test' }));
+      vi.stubEnv('TASKYARD_SESSION_TOKEN', 'sample');
+      const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      const { createHash } = await import('node:crypto');
+      const etag = '"' + createHash('sha256').update('example').digest('hex') + '"';
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+        if (!String(url).includes('/api/images/')) return Response.json({ decisions: [] });
+        if (new Headers(init?.headers).get('if-none-match') === etag) return new Response(null, { status: 304 });
+        return new Response('example', { headers: { 'Content-Type': 'image/webp', ETag: etag } });
+      });
+      await runCommand('image', 'get', 'example');
+      const file = String(output.mock.calls[0]![0]).trim();
+      expect(fs.readFileSync(file, 'utf8')).toBe('example');
+      await runCommand('image', 'get', 'example');
+      expect(new Headers(fetch.mock.calls.filter(([url]) => String(url).includes('/api/images/'))[1]![1]?.headers).get('if-none-match')).toBe(etag);
+      fs.writeFileSync(file, 'bad');
+      await runCommand('image', 'get', 'example');
+      expect(fs.readFileSync(file, 'utf8')).toBe('example');
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

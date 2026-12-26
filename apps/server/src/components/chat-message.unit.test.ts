@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ChatCommentComposer } from './chat-message.js';
+import { ChatCommentComposer, ChatMessage } from './chat-message.js';
 
 function renderComposer(busy = false) {
   return renderToStaticMarkup(
@@ -29,5 +29,22 @@ describe('ChatCommentComposer', () => {
 
     expect(html).toContain('disabled=""');
     expect(html).toContain('Posting…');
+  });
+});
+
+describe('task comment attachments', () => {
+  it('places images before text and omits the body on image-only comments', () => {
+    const images = createElement('img', { alt: 'Preview' });
+    const render = (children: string) => renderToStaticMarkup(createElement(ChatMessage, { images, children }));
+    expect(render('')).not.toContain('chat-msg-body');
+    expect(render('Details')).toMatch(/<img.*chat-msg-body.*Details/);
+  });
+
+  it('allows submitting an attached image without a caption', () => {
+    const html = renderToStaticMarkup(createElement(ChatCommentComposer, {
+      id: 'attachment', value: '', onChange: () => {}, onSubmit: () => {},
+      attachments: { count: 1, add: () => {}, button: null },
+    }));
+    expect(html).not.toContain('disabled');
   });
 });

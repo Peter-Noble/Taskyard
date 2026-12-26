@@ -3,6 +3,7 @@ import { Option, type Command } from 'commander';
 import {
   cmdClaim,
   cmdComment,
+  cmdImageGet,
   cmdCreate,
   cmdDecisionAdd,
   cmdDecisionDelete,
@@ -223,12 +224,18 @@ export function registerTaskCommands(program: Command): void {
       'Record what changed, how the work was completed, and the state you left the project in',
     )
     .argument('<id>', 'Task id')
-    .argument('<text>', 'Comment text')
+    .argument('[text]', 'Comment text', '')
+    .option('--image <path>', 'Attach a JPEG, PNG or WebP (repeat up to six times)', (file: string, prev: string[]) => [...prev, file], [])
     .option('--user', 'Post as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string, text: string, opts: { user?: boolean; pretty?: boolean }) => {
-      await runTaskCommand(() => cmdComment(id, text, Boolean(opts.pretty), opts.user));
+    .action(async (id: string, text: string, opts: { user?: boolean; pretty?: boolean; image: string[] }) => {
+      await runTaskCommand(() => cmdComment(id, text, Boolean(opts.pretty), opts.user, opts.image));
     });
+
+  program.command('image').description('Task comment images')
+    .command('get <id>')
+    .description('Print the absolute local path to a cached task image')
+    .action(async (id: string) => { await runTaskCommand(() => cmdImageGet(id)); });
 
   task
     .command('show-thread')
