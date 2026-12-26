@@ -1,0 +1,103 @@
+.ty71-bar, .ty71-row, .ty71 nav, .ty71-tray, .ty71-view header, .ty71-view footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ty71-bar, .ty71 form {
+  padding: 12px 16px;
+  background: var(--surface);
+}
+.ty71-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.ty71 nav { gap: 2px; flex-wrap: wrap; }
+.ty71 button { cursor: pointer; }
+.ty71 nav button, .ty71-tray button, .ty71-view button {
+  background: transparent;
+  color: inherit;
+  padding: 8px;
+  border: 1px solid var(--border);
+  font: 12px var(--font-mono);
+}
+.ty71 nav [aria-pressed=true] { background: var(--fg); color: var(--bg); }
+.ty71 article { flex: none; width: min(100%, 420px); }
+.ty71 article.mine { align-self: flex-end; }
+.ty71 .mine header { text-align: right; }
+.ty71 .chat-msg-body { margin-bottom: 6px; }
+.ty71-set { display: grid; gap: 5px; }
+.ty71-set button {
+  border: 0;
+  background: var(--border);
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+  cursor: zoom-in;
+}
+.ty71-set button:hover { filter: brightness(1.1); }
+.ty71-set button:focus-visible { outline-offset: -3px; }
+.ty71-set img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ty71-set.single button { max-width: 300px; aspect-ratio: 5/3; }
+.ty71 .mine .single button { margin-left: auto; }
+.ty71-set.A { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.ty71-set.A button { aspect-ratio: 1.9; }
+.ty71-set.A button:first-child:nth-last-child(3) { grid-column: span 2; aspect-ratio: 3.8; }
+.ty71-set.B { grid-auto-flow: column; grid-auto-columns: 44%; overflow-x: auto; scroll-snap-type: x mandatory; }
+.ty71-set.B button { scroll-snap-align: start; aspect-ratio: 1.25; }
+.ty71-set.C { padding: 14px 10px 6px; }
+.ty71-set.C button {
+  width: min(100%, 260px);
+  aspect-ratio: 1.65;
+  box-shadow: 4px -5px var(--muted), 8px -10px var(--border);
+}
+.ty71 .mine .C button { justify-self: end; }
+.ty71-set b {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  background: #101018da;
+  border-radius: 20px;
+  color: white;
+}
+.ty71 form { border-top: 1px solid var(--border); }
+.ty71 small { display: block; margin-bottom: 8px; color: var(--muted); line-height: 1.5; }
+.ty71 [role=alert] { color: var(--fg); overflow-wrap: anywhere; }
+.ty71 textarea {
+  min-width: 0;
+  flex: 1;
+  padding: 9px;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.ty71-tray { overflow: auto; margin-bottom: 8px; }
+.ty71-tray button { white-space: nowrap; }
+.ty71-tray img { display: block; width: 100%; height: 48px; object-fit: contain; }
+.ty71-view[open] {
+  display: flex;
+  flex-direction: column;
+  background: #111318;
+  color: white;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  padding: 14px;
+}
+.ty71-view header span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ty71-view footer { justify-content: center; gap: 18px; }
+.ty71-stage { flex: 1; min-height: 0; overflow: auto; margin: 12px 0; }
+.ty71-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ty71-stage img.zoom { width: auto; height: auto; max-width: none; margin: auto; }
+@container (max-width: 430px) {
+  .ty71-bar, .ty71 form, .ty71 .chat-scroll { padding: 10px; }
+  .ty71 nav button, .ty71-row .btn { padding: 8px 5px; font-size: 11px; }
+  .ty71-row { gap: 4px; }
+}

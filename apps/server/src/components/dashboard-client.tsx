@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Machine, Project, SearchResult, Thread } from '@taskyard/protocol';
 import { AppShell } from '@/components/app-shell';
@@ -22,6 +23,8 @@ import {
   type TaskRailFilterState,
 } from '@/components/task-rail-filter';
 
+const ImagePrototype = dynamic(() => import('./ta71-image-prototype'));
+
 type MachinesResponse = {
   machines: Array<Machine & { port_utilization?: { used: number; total: number } }>;
 };
@@ -33,6 +36,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
   const router = useRouter();
   const params = useSearchParams();
   const requestedTaskId = params.get('task');
+  const imageDesign = requestedTaskId === 'TA-71' ? params.get('ta-71-design') : null;
   const composingTask = !requestedTaskId && params.get('new') === '1';
   const { active, loaded: collectionsLoaded, select: selectCollection } = useCollections();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
@@ -253,6 +257,8 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
                   )}
                 </div>
               </div>
+            ) : imageDesign && /^[ABC]$/.test(imageDesign) ? (
+              <div className="center-view task-detail-view"><ImagePrototype design={imageDesign} /></div>
             ) : requestedTaskId && !selectedTaskId ? (
               <p className="empty-state" role="status">{currentTask ? 'Task unavailable.' : 'Loading task…'}</p>
             ) : (
