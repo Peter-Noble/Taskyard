@@ -84,7 +84,7 @@ export function registerTaskCommands(program: Command): void {
     .description('Update task status')
     .argument('<id>', 'Task id')
     .argument('<status>', `New status (${TASK_STATUSES.join('|')})`)
-    .option('--reason <text>', 'Required when status is waiting')
+    .option('--reason <text>', 'Optional comment when moving to waiting')
     .option('--user', 'Record the action as the signed-in user')
     .option('--pretty', 'Human-readable output instead of JSON')
     .action(async (id: string, status: string, opts: { pretty?: boolean; reason?: string; user?: boolean }) => {

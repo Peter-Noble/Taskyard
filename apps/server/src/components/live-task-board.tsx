@@ -735,8 +735,6 @@ function TaskEditor({
   const [briefDraft, setBriefDraft] = useState('');
   const [briefEditing, setBriefEditing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [waitingForReason, setWaitingForReason] = useState(false);
-  const [waitReason, setWaitReason] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const [comment, setComment] = useState('');
@@ -763,7 +761,6 @@ function TaskEditor({
     if (resetUi) {
       setBriefEditing(false);
       setDetailsOpen(false);
-      setWaitingForReason(false);
       setBriefDraft(next.description);
       return;
     }
@@ -841,32 +838,6 @@ function TaskEditor({
       priority: next.priority,
       category: next.category.trim() || null,
     });
-  }
-
-  async function changeStatus(next: TaskStatus) {
-    if (!task || next === task.status) {
-      setWaitingForReason(false);
-      return;
-    }
-    if (next === 'waiting') {
-      setWaitingForReason(true);
-      return;
-    }
-    setWaitingForReason(false);
-    await patchTask({ status: next });
-  }
-
-  async function confirmWaiting(event: FormEvent) {
-    event.preventDefault();
-    if (!waitReason.trim()) {
-      setError('Add a reason when setting a task to waiting.');
-      return;
-    }
-    const ok = await patchTask({ status: 'waiting', wait_reason: waitReason.trim() });
-    if (ok) {
-      setWaitReason('');
-      setWaitingForReason(false);
-    }
   }
 
   async function updateBrief() {
@@ -961,7 +932,7 @@ function TaskEditor({
     );
   }
 
-  const headerOpen = detailsOpen || waitingForReason || Boolean(error);
+  const headerOpen = detailsOpen || Boolean(error);
 
   const labelValues: TaskLabelValues = {
     taskType: task.task_type,
@@ -1006,10 +977,10 @@ function TaskEditor({
               Details
             </button>
             <select
-              className={`badge ${badgeClass(waitingForReason ? 'waiting' : task.status)} task-view-status-badge`}
+              className={`badge ${badgeClass(task.status)} task-view-status-badge`}
               aria-label="Status"
-              value={waitingForReason ? 'waiting' : task.status}
-              onChange={(event) => void changeStatus(event.target.value as TaskStatus)}
+              value={task.status}
+              onChange={(event) => void patchTask({ status: event.target.value })}
             >
               {STATUSES.map((item) => (
                 <option key={item} value={item}>
@@ -1019,20 +990,6 @@ function TaskEditor({
             </select>
           </span>
         </div>
-        {waitingForReason ? (
-          <form className="task-view-wait" onSubmit={(event) => void confirmWaiting(event)}>
-            <input
-              className="form-input"
-              value={waitReason}
-              onChange={(event) => setWaitReason(event.target.value)}
-              placeholder="Why is this waiting?"
-              aria-label="Why is this waiting?"
-            />
-            <button type="submit" className="btn btn-primary btn-sm">
-              Set waiting
-            </button>
-          </form>
-        ) : null}
         {detailsOpen ? (
           <div className="task-view-details">
             <div className="task-view-detail-block">

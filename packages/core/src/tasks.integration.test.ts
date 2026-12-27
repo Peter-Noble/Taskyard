@@ -114,7 +114,8 @@ describe('task board', () => {
         expect((err as TaskError).statusCode).toBe(409);
       }
 
-      expect(() => updateTask(ctx.db, 'TA-1', { status: 'waiting' })).toThrow(/wait_reason/);
+      expect(updateTask(ctx.db, 'TA-1', { status: 'waiting' })?.status).toBe('waiting');
+      expect(getTaskDetail(ctx.db, 'TA-1')?.activity.some(item => item.type === 'comment')).toBe(false);
       updateTask(ctx.db, 'TA-1', { status: 'completed' });
       expect(nextTask(ctx.db, project.id)?.short_id).toBe('TA-2');
 

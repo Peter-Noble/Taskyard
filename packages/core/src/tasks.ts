@@ -524,9 +524,8 @@ export function updateTask(
 
   if (req.status !== undefined) {
     const next = assertTaskStatus(req.status);
-    if (next === 'waiting' && existing.status !== 'waiting') {
-      const reason = req.wait_reason?.trim() ?? '';
-      if (!reason) throw new TaskError('wait_reason is required when setting status to waiting');
+    const reason = req.wait_reason?.trim();
+    if (next === 'waiting' && existing.status !== 'waiting' && reason) {
       db.insert(taskActivity)
         .values({
           taskId: existing.id,

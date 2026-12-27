@@ -357,12 +357,6 @@ export async function cmdStatus(
   asUser?: boolean,
 ): Promise<void> {
   const next = assertTaskStatus(status);
-  if (next === 'waiting' && !reason?.trim()) {
-    throw new TaskCliError(1, {
-      error: 'waiting requires a reason',
-      hint: 'Pass --reason "..." explaining who or what you are waiting on.',
-    });
-  }
   const body: UpdateTaskRequest = { status: next, as_user: asUser || undefined };
   if (reason?.trim()) body.wait_reason = reason.trim();
   const data = await apiFetch<UpdateTaskResponse>(`/api/tasks/${encodeURIComponent(id)}`, {

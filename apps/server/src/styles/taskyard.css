@@ -3074,20 +3074,9 @@ html:has(body.launcher-page) {
   background-repeat: no-repeat;
 }
 
-.task-view-wait,
 .task-view-details,
 .task-view-error {
   padding: var(--space-3) var(--space-5);
-}
-
-.task-view-wait {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.task-view-wait .form-input {
-  max-width: 24rem;
 }
 
 .task-view-details {
