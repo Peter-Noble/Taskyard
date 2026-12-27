@@ -3,6 +3,7 @@ import type { TicketStatus } from './tickets.js';
 import type { MachineSpecs } from './websocket.js';
 
 export type ProjectTaskCounts = {
+  open: number;
   backlog: number;
   ready: number;
   in_progress: number;
@@ -80,6 +81,7 @@ export type Machine = {
 };
 
 export type TaskStatus =
+  | 'open'
   | 'backlog'
   | 'ready'
   | 'in_progress'

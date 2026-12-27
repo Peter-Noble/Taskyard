@@ -48,6 +48,7 @@ function useProjectCategorySuggestions(projectId: string | null | undefined, ref
 
 const STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',
@@ -59,10 +60,12 @@ const STATUSES: TaskStatus[] = [
 
 function statusLabel(status: TaskStatus): string {
   switch (status) {
+    case 'open':
+      return 'Open';
     case 'backlog':
       return 'Backlog';
     case 'ready':
-      return 'Ready';
+      return 'Ready for agent';
     case 'in_progress':
       return 'In progress';
     case 'review':
@@ -82,6 +85,8 @@ function badgeClass(status: TaskStatus): string {
   switch (status) {
     case 'ready':
       return 'badge-task-ready';
+    case 'open':
+      return 'badge-task-open';
     case 'in_progress':
       return 'badge-task-progress';
     case 'review':
@@ -355,6 +360,7 @@ function CreateTaskForm({
 }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [status, setStatus] = useState<TaskStatus>('open');
   const [parent, setParent] = useState('');
   const [labels, setLabels] = useState<TaskLabelValues>({
     taskType: 'feature',
@@ -378,6 +384,7 @@ function CreateTaskForm({
           project_id: projectId,
           title,
           description,
+          status,
           task_type: labels.taskType,
           priority: labels.priority,
           category: labels.category.trim() || null,
@@ -405,7 +412,15 @@ function CreateTaskForm({
           value={labels}
           onChange={setLabels}
           categorySuggestions={categorySuggestions}
-        />
+        >
+          <label className="ta35-labels-field">
+            <span className="form-label">Starting status</span>
+            <select className="form-select form-select-compact" value={status}
+              onChange={event => setStatus(event.target.value as TaskStatus)}>
+              {STATUSES.map(item => <option key={item} value={item}>{statusLabel(item)}</option>)}
+            </select>
+          </label>
+        </TaskLabelCreateFields>
         <label className="form-field">
           <span className="form-label">Description</span>
           <textarea

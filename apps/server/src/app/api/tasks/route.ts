@@ -6,6 +6,7 @@ import { taskErrorResponse } from '@/lib/task-error';
 
 const TASK_STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',

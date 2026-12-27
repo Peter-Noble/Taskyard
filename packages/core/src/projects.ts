@@ -36,10 +36,10 @@ function assertRepoUrl(repoUrl: string | null | undefined): string | null {
   return normalized;
 }
 
-const TASK_COUNT_STATUSES = ['backlog', 'ready', 'in_progress', 'review', 'merge', 'waiting'] as const;
+const TASK_COUNT_STATUSES = ['backlog', 'open', 'ready', 'in_progress', 'review', 'merge', 'waiting'] as const;
 
 export function emptyTaskCounts(): ProjectTaskCounts {
-  return { backlog: 0, ready: 0, in_progress: 0, review: 0, merge: 0, waiting: 0 };
+  return { backlog: 0, open: 0, ready: 0, in_progress: 0, review: 0, merge: 0, waiting: 0 };
 }
 
 function isTaskCountStatus(status: string): status is keyof ProjectTaskCounts {

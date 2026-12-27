@@ -38,7 +38,7 @@ if (!hasTable('tasks')) {
       parent_id text,
       title text NOT NULL,
       description text DEFAULT '' NOT NULL,
-      status text DEFAULT 'backlog' NOT NULL,
+      status text DEFAULT 'open' NOT NULL,
       assignee text,
       created_at integer,
       updated_at integer
@@ -641,6 +641,19 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS comment_images_activity ON comment_images(activity_id);
 `);
+
+// Only the original queue needs human triage. Preserve later explicit approvals.
+db.transaction(() => {
+  db.exec('CREATE TABLE IF NOT EXISTS data_migrations (name text PRIMARY KEY NOT NULL)');
+  const applied = db.prepare('INSERT OR IGNORE INTO data_migrations(name) VALUES (?)').run('task-open-default');
+  if (!applied.changes) return;
+  db.exec(`
+    INSERT INTO task_activity (task_id, kind, actor, payload, timestamp)
+      SELECT id, 'status', 'Taskyard', json_object('from', 'ready', 'to', 'open'), unixepoch()
+      FROM tasks WHERE status = 'ready';
+    UPDATE tasks SET status = 'open', updated_at = unixepoch() WHERE status = 'ready';
+  `);
+}).immediate();
 
 console.log('migrate-mvp OK:', dbPath);
 db.close();

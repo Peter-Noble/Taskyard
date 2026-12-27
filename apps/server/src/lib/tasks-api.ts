@@ -1,14 +1,5 @@
-/** Task API types per docs/mvp.md — used when /api/tasks is available. */
-
-export type TaskStatus =
-  | 'backlog'
-  | 'ready'
-  | 'in_progress'
-  | 'review'
-  | 'merge'
-  | 'waiting'
-  | 'completed'
-  | 'cancelled';
+import type { TaskStatus } from '@taskyard/protocol';
+export type { TaskStatus };
 
 export type ApiTask = {
   id: string;

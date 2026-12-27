@@ -8,6 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const TASK_STATUSES: TaskStatus[] = [
   'backlog',
+  'open',
   'ready',
   'in_progress',
   'review',

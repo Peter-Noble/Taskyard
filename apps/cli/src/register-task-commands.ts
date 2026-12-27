@@ -68,6 +68,7 @@ export function registerTaskCommands(program: Command): void {
 
   addTaskLabelOptions(task.command('create'))
     .description('Create a task')
+    .addOption(new Option('--status <status>', 'Starting status (default: open)').choices(TASK_STATUSES))
     .requiredOption('--title <title>', 'Task title')
     .option('--parent <id>', 'Parent task id for subtasks')
     .option('--project <id>', 'Project id (default: .taskyard/project.json or $TASKYARD_PROJECT_ID)')
