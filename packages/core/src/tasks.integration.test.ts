@@ -40,7 +40,9 @@ describe('task board', () => {
     expect(prompt).toContain('taskyard task decision add --task <id> --choice');
     expect(prompt).toContain('still true in the code that remains');
     expect(prompt).toContain('prompt details this task removes');
-    expect(prompt).toContain('`review` when `TASKYARD_SESSION=autonomous`');
+    expect(prompt).toContain('taskyard task status <id> waiting --reason "..."');
+    expect(prompt).toContain('even if the task is still `open`');
+    expect(prompt).toContain('`review` when the work is finished and only final sign-off remains');
   });
 
   it('moves legacy ready tasks to open only once and preserves later approvals', { timeout: 20000 }, () => {

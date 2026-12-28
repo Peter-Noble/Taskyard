@@ -1,6 +1,6 @@
 <!-- taskyard:start -->
-<!-- taskyard:contract a1004cd1beb6 -->
-<!-- taskyard:contract-revision 3 -->
+<!-- taskyard:contract 404472757cba -->
+<!-- taskyard:contract-revision 4 -->
 ## Taskyard
 
 A short id in the user's message, such as `TA-14`, is a task in this project. Run `taskyard task get <id>` and use that JSON as the spec before any other lookup. Then `taskyard task claim <id>` before editing code. Use `show-thread` when the user means the task already bound to this thread, and `task next` when they ask for the next task.
@@ -35,14 +35,14 @@ To finish a `merge` task: claim it, merge its branch into the default branch wit
 
 The brief is the task description. It describes the work the task asks for. Leave it in place when you finish. Do not rewrite it into a report of the work. How the task was completed, and the state you left the project in, goes in a comment.
 
-Before you stop, write the task back:
+Before ending every turn on a task, write back progress and set its status, even if you only discussed the brief or asked a question.
 
 1. `taskyard task comment <id> "..."` with what changed, what is left, how the work was completed, and the state you left the project in.
 2. `taskyard task decision add --task <id> --choice "..."` for each non-obvious choice that cannot be inferred from the code. One statement. No reason. State a fact that is still true in the code that remains after this task. Leave out symbols, files, and prompt details this task removes; the decision is read after they are gone. Skip this when there was no such choice. Cite the decision id in a short comment on the code that follows the rule, for example `// D-014`.
-3. Commit everything on the task branch, then set the status:
-   - `review` when `TASKYARD_SESSION=autonomous`, or when you are finishing without the user confirming the work. The board shows this as Ready to review.
+3. Commit any changes on the task branch. Set the status even when there are no changes to commit.
+   - If you need the user to review a proposal, answer a question, or make a decision before work can continue, run `taskyard task status <id> waiting --reason "..."` before replying. Name the specific input needed. This applies even if the task is still `open` or the session is autonomous. Use `waiting` with a reason for external blockers too.
+   - `review` when the work is finished and only final sign-off remains, including when `TASKYARD_SESSION=autonomous`. The board shows this as Ready to review.
    - `completed` only after the user in this session agrees the task is done, or when you have merged a `merge` task.
-   - `waiting` with `--reason` when you stopped for a person or an external blocker.
    - `ready` when the work is unfinished and another agent can continue.
    - `cancelled` when the user says to drop it.
 
