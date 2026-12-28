@@ -4893,7 +4893,8 @@ span.ta35-label-pill {
   .task-view-details-toggle { color: var(--fg); }
   .task-view-status-badge { min-width: 14em; }
 
-  @container (max-width: 640px) {
+  /* The icon saves 35px before the actions move to their own row. */
+  @container (480px < width <= 515px) {
     .task-view-details-toggle span { display: none; }
     .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
   }
