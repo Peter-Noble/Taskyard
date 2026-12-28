@@ -1049,13 +1049,14 @@ function TaskEditor({
       <div className="task-view-feed task-view-sides">
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {
+            const timestamp = <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>;
             if (item.type === 'comment') {
               return (
                 <ChatMessage
                   key={`${item.created_at}-${index}`}
                   className={isMine(item.actor, person?.displayName ?? null) ? 'task-view-mine' : 'task-view-agent'}
                   images={item.images?.length ? <CommentImages images={item.images} /> : null}
-                  header={<>{displayActor(item.actor)} · {new Date(item.created_at).toLocaleString()}</>}
+                  header={<>{displayActor(item.actor)} · {timestamp}</>}
                 >
                   {item.text && <MarkdownMessage text={item.text} />}
                 </ChatMessage>
@@ -1064,14 +1065,14 @@ function TaskEditor({
             if (item.type === 'status_change') {
               return (
                 <ChatMessage key={`${item.created_at}-${index}`}>
-                  {displayActor(item.actor)} moved <strong>{TASK_STATUS_LABELS[item.from]}</strong> →{' '}
+                  {timestamp} · {displayActor(item.actor)} moved <strong>{TASK_STATUS_LABELS[item.from]}</strong> →{' '}
                   <strong>{TASK_STATUS_LABELS[item.to]}</strong>
                 </ChatMessage>
               );
             }
             return (
               <ChatMessage key={`${item.created_at}-${index}`}>
-                {displayActor(item.actor)} {item.summary}
+                {timestamp} · {displayActor(item.actor)} {item.summary}
                 {item.detail ? (
                   <div
                     className={`task-view-action-detail${
