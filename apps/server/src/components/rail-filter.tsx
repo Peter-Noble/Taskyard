@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 function FilterFunnelIcon() {
   return (
@@ -25,9 +25,25 @@ export function RailFilterPopover({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && !trigger.current?.contains(target) && !dialog.current?.contains(target)) {
+        onToggle();
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+  }, [open, onToggle]);
+
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className={`ta35-filter-icon-btn${open || activeCount > 0 ? ' is-active' : ''}`}
         aria-label={label}
@@ -41,6 +57,7 @@ export function RailFilterPopover({
         <div
           className={`ta35-filter-popover${footer ? ' ta35-filter-popover--with-footer' : ''}`}
           role="dialog"
+          ref={dialog}
           aria-label={label}
         >
           {footer ? (
