@@ -3477,8 +3477,13 @@ html:has(body.launcher-page) {
   }
 
   .workspace-seams .btn-rail-new,
+  .workspace-seams .task-rail-head .task-rail-project,
   .workspace-seams .task-rail-head .ta35-filter-icon-btn {
     min-height: 40px;
+  }
+
+  .workspace-seams .task-rail-head .ta35-filter-icon-btn {
+    width: 40px;
   }
 
   .workspace-seams .task-rail,
