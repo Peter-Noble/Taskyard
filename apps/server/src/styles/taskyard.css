@@ -4838,8 +4838,8 @@ span.ta35-label-pill {
   }
 
   .task-view-top, .task-view-head.is-open .task-view-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px 10px;
     padding: 8px 12px;
     height: auto;
@@ -4872,12 +4872,23 @@ span.ta35-label-pill {
   }
 
   .task-header-meta {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     flex-wrap: wrap;
   }
 
+  .task-view-heading { flex: 1 1 16rem; }
+
+  .task-view-top > .ta35-labels-pills {
+    flex: 0 1 auto;
+    margin: 0;
+  }
+
+  /* Reserve room for the icon and status before deciding whether to wrap. */
   .task-view-top-actions {
-    grid-area: 1 / 2;
+    container: task-actions / inline-size;
+    flex: 1 0 184px;
+    justify-content: flex-end;
+    margin: 0;
   }
 
   .ta35-labels-pills, .ta35-label-pill-wrap, .ta35-label-pill, .task-view-inline-meta {
@@ -4893,14 +4904,12 @@ span.ta35-label-pill {
   .task-view-details-toggle { color: var(--fg); }
   .task-view-status-badge { min-width: 14em; }
 
-  /* The icon saves 35px before the actions move to their own row. */
-  @container (480px < width <= 515px) {
-    .task-view-details-toggle span { display: none; }
-    .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
+  @container (max-width: 480px) {
+    .ta35-label-pill { padding-inline: 4px; }
   }
 
-  @container (max-width: 480px) {
-    .task-view-top { grid-template-columns: minmax(0, 1fr); }
-    .task-view-top-actions { grid-area: auto; margin: 0; }
+  @container task-actions (width < 220px) {
+    .task-view-details-toggle span { display: none; }
+    .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
   }
 }

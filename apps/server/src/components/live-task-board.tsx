@@ -921,12 +921,12 @@ function TaskEditor({
     <div className="task-view" aria-label="Task detail">
       <header className={`task-view-head${headerOpen ? ' is-open' : ''} has-label-pills`}>
         <div className="task-view-top">
-          <div className="task-view-heading">
-            <button type="button" className="task-back" aria-label="Back to tasks" onClick={() => onSelectTask(task)}>←</button>
-            <span className="entity-num">{task.short_id}</span>
-            <h2 className="task-detail-title">{task.title}</h2>
-          </div>
           <div className="task-header-meta">
+            <div className="task-view-heading">
+              <button type="button" className="task-back" aria-label="Back to tasks" onClick={() => onSelectTask(task)}>←</button>
+              <span className="entity-num">{task.short_id}</span>
+              <h2 className="task-detail-title">{task.title}</h2>
+            </div>
             <span className="task-view-inline-meta">{task.assignee || 'Unassigned'}</span>
             {task.blocked_by.length > 0 ? (
               <span className="task-view-inline-meta">
@@ -941,12 +941,12 @@ function TaskEditor({
                 ))}
               </span>
             ) : null}
-            <TaskLabelPills
-              value={labelValues}
-              onChange={patchLabels}
-              categorySuggestions={categorySuggestions}
-            />
           </div>
+          <TaskLabelPills
+            value={labelValues}
+            onChange={patchLabels}
+            categorySuggestions={categorySuggestions}
+          />
           <span className="task-view-top-actions">
             <button
               type="button"
