@@ -1064,15 +1064,15 @@ function TaskEditor({
             }
             if (item.type === 'status_change') {
               return (
-                <ChatMessage header={timestamp} key={`${item.created_at}-${index}`}>
-                  {displayActor(item.actor)} moved <strong>{TASK_STATUS_LABELS[item.from]}</strong> →{' '}
+                <ChatMessage key={`${item.created_at}-${index}`}>
+                  {timestamp} · {displayActor(item.actor)} moved <strong>{TASK_STATUS_LABELS[item.from]}</strong> →{' '}
                   <strong>{TASK_STATUS_LABELS[item.to]}</strong>
                 </ChatMessage>
               );
             }
             return (
-              <ChatMessage header={timestamp} key={`${item.created_at}-${index}`}>
-                {displayActor(item.actor)} {item.summary}
+              <ChatMessage key={`${item.created_at}-${index}`}>
+                {timestamp} · {displayActor(item.actor)} {item.summary}
                 {item.detail ? (
                   <div
                     className={`task-view-action-detail${
