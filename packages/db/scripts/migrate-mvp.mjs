@@ -62,6 +62,12 @@ if (!hasTable('task_activity')) {
 }
 
 const threadCols = columns('threads');
+db.transaction(() => {
+  if (hasTable("port_allocations") && columns("port_allocations").has("purpose")) {
+    db.exec("DELETE FROM port_allocations WHERE purpose = 'rustdesk'");
+  }
+  if (threadCols.has("rustdesk_port")) db.exec("ALTER TABLE threads DROP COLUMN rustdesk_port");
+})();
 if (!threadCols.has('task_id')) {
   db.exec(`ALTER TABLE threads ADD COLUMN task_id text REFERENCES tasks(id)`);
   console.log('added threads.task_id');
