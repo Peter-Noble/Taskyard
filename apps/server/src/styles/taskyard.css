@@ -3476,7 +3476,8 @@ html:has(body.launcher-page) {
     padding-inline: var(--space-3);
   }
 
-  .workspace-seams .btn-rail-new {
+  .workspace-seams .btn-rail-new,
+  .workspace-seams .task-rail-head .ta35-filter-icon-btn {
     min-height: 40px;
   }
 
