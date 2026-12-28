@@ -112,13 +112,19 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
     setSelectedTaskUpdatedAt(updatedAt);
   }, []);
 
+  function dashboardUrl(query: Record<string, string> = {}) {
+    const next = new URLSearchParams(query);
+    if (params.get('ta-46-design') === 'A') next.set('ta-46-design', 'A');
+    return next.size ? `/dashboard?${next}` : '/dashboard';
+  }
+
   function showChat() {
-    if (detailOpen) window.history.replaceState(null, '', '/dashboard');
+    if (detailOpen) window.history.replaceState(null, '', dashboardUrl());
   }
 
   function showTaskDetail(task: TaskReference, replace = false) {
     setResolvedTask({ urlId: task.short_id, id: task.id });
-    const href = `/dashboard?${new URLSearchParams({ task: task.short_id })}`;
+    const href = dashboardUrl({ task: task.short_id });
     if (href === window.location.pathname + window.location.search) return;
     if (replace) window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
@@ -141,7 +147,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
 
   function handleNewTask() {
     if (!liveProjectId) return;
-    if (!composingTask) window.history.pushState(null, '', '/dashboard?new=1');
+    if (!composingTask) window.history.pushState(null, '', dashboardUrl({ new: '1' }));
   }
 
   function handleSelectThread(id: string) {

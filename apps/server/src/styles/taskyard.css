@@ -4837,7 +4837,7 @@ span.ta35-label-pill {
     padding: 0;
   }
 
-  .task-view-top {
+  .task-view-top, .task-view-head.is-open .task-view-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 10px;
@@ -4891,6 +4891,7 @@ span.ta35-label-pill {
   }
 
   .task-view-details-toggle { color: var(--fg); }
+  .task-view-status-badge { min-width: 14em; }
 
   @container (max-width: 640px) {
     .task-view-details-toggle span { display: none; }
