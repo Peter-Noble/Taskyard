@@ -61,7 +61,7 @@ const STATUSES: TaskStatus[] = [
 function badgeClass(status: TaskStatus): string {
   switch (status) {
     case 'ready':
-      return 'badge-task-ready';
+      return 'badge-agent-ready';
     case 'open':
       return 'badge-task-open';
     case 'in_progress':
