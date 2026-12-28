@@ -4827,3 +4827,91 @@ span.ta35-label-pill {
     min-width: 0;
   }
 }
+
+/* TA-46 header prototype */
+.task-back { display: none; }
+.task-header-meta { display: contents; }
+
+[data-header-design="A"] {
+  .task-view-head {
+    height: auto;
+    max-height: none;
+    padding: 0;
+  }
+
+  .task-view-top, .task-view-head.is-open .task-view-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 8px 12px;
+    height: auto;
+  }
+
+  .task-view-heading, .task-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-back {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  .task-detail-title, .task-view-inline-meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .task-header-meta {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .task-view-heading { flex: 1 1 16rem; }
+
+  .task-view-top > .ta35-labels-pills {
+    flex: 0 1 auto;
+    margin: 0;
+  }
+
+  /* Reserve room for the icon and status before deciding whether to wrap. */
+  .task-view-top-actions {
+    container: task-actions / inline-size;
+    flex: 1 0 184px;
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  .ta35-labels-pills, .ta35-label-pill-wrap, .ta35-label-pill, .task-view-inline-meta {
+    max-width: 100%;
+  }
+
+  .task-view-details-toggle, .task-view-status-badge, .ta35-label-pill {
+    height: auto;
+    min-height: 32px;
+    overflow-wrap: anywhere;
+  }
+
+  .task-view-details-toggle { color: var(--fg); }
+  .task-view-status-badge { min-width: 14em; }
+
+  @container (max-width: 480px) {
+    .ta35-label-pill { padding-inline: 4px; }
+  }
+
+  @container task-actions (width < 220px) {
+    .task-view-details-toggle span { display: none; }
+    .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
+  }
+}

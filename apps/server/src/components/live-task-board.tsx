@@ -921,24 +921,27 @@ function TaskEditor({
     <div className="task-view" aria-label="Task detail">
       <header className={`task-view-head${headerOpen ? ' is-open' : ''} has-label-pills`}>
         <div className="task-view-top">
-          <div className="task-view-heading">
-            <span className="entity-num">{task.short_id}</span>
-            <h2 className="task-detail-title">{task.title}</h2>
+          <div className="task-header-meta">
+            <div className="task-view-heading">
+              <button type="button" className="task-back" aria-label="Back to tasks" onClick={() => onSelectTask(task)}>←</button>
+              <span className="entity-num">{task.short_id}</span>
+              <h2 className="task-detail-title">{task.title}</h2>
+            </div>
+            <span className="task-view-inline-meta">{task.assignee || 'Unassigned'}</span>
+            {task.blocked_by.length > 0 ? (
+              <span className="task-view-inline-meta">
+                Blocked by{' '}
+                {task.blocked_by.map((dep, index) => (
+                  <span key={dep.id}>
+                    {index > 0 ? ', ' : null}
+                    <button type="button" className="task-view-blocker" onClick={() => onSelectTask(dep)}>
+                      {dep.short_id}
+                    </button>
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </div>
-          <span className="task-view-inline-meta">{task.assignee || 'Unassigned'}</span>
-          {task.blocked_by.length > 0 ? (
-            <span className="task-view-inline-meta">
-              Blocked by{' '}
-              {task.blocked_by.map((dep, index) => (
-                <span key={dep.id}>
-                  {index > 0 ? ', ' : null}
-                  <button type="button" className="task-view-blocker" onClick={() => onSelectTask(dep)}>
-                    {dep.short_id}
-                  </button>
-                </span>
-              ))}
-            </span>
-          ) : null}
           <TaskLabelPills
             value={labelValues}
             onChange={patchLabels}
@@ -948,10 +951,11 @@ function TaskEditor({
             <button
               type="button"
               className="task-view-details-toggle"
+              aria-label="Details"
               aria-expanded={detailsOpen}
               onClick={() => setDetailsOpen((open) => !open)}
             >
-              Details
+              <span>Details</span>
             </button>
             <select
               className={`badge ${badgeClass(task.status)} task-view-status-badge`}
