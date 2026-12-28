@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TaskGroupedList } from './task-grouped-list';
-import { defaultTaskRailFilter, sortTasksForRail, STATUS_OPTIONS, type TaskRailSort } from './task-rail-filter';
+import { defaultTaskRailFilter, sortTasksForRail, FILTER_STATUS_OPTIONS, taskPassesRailFilter, type TaskRailSort } from './task-rail-filter';
 
 function task(id: number, overrides: Partial<Task>): Task {
   return {
@@ -25,6 +25,14 @@ function task(id: number, overrides: Partial<Task>): Task {
     ...overrides,
   };
 }
+
+it('shows Open and all other unfinished tasks by default', () => {
+  const filter = defaultTaskRailFilter();
+  for (const { id: status } of FILTER_STATUS_OPTIONS) {
+    expect(taskPassesRailFilter(task(1, { status }), filter), status)
+      .toBe(status !== 'completed' && status !== 'cancelled');
+  }
+});
 
 describe('sortTasksForRail', () => {
   it('uses blocked state and status to break ties in the default priority sort', () => {
@@ -70,14 +78,14 @@ it('ranks categories by their first top-level task in the selected sort', () => 
   expect(categoryOrder('title_asc')).toEqual(['Accounts', 'Uncategorized', 'Web']);
 });
 
-it('lists statuses in workflow order in the task filter', () => {
-  expect(STATUS_OPTIONS.map(({ label }) => label)).toEqual([
+it('lists all statuses with Open first in the task filter', () => {
+  expect(FILTER_STATUS_OPTIONS.map(({ label }) => label)).toEqual([
+    'Open',
     'Waiting',
     'Ready to merge',
     'Ready to review',
     'In progress',
     'Ready for agent',
-    'Open',
     'Backlog',
     'Completed',
     'Cancelled',

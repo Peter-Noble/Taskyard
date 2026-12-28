@@ -15,7 +15,7 @@ import {
   taskPassesRailFilter,
   type TaskRailFilterState,
 } from '@/components/task-rail-filter';
-import { categoriesFromTasks } from '@/lib/task-labels';
+import { categoriesFromTasks, TASK_STATUS_LABELS } from '@/lib/task-labels';
 import { ChatCommentComposer, ChatMessage } from '@/components/chat-message';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { fetchTasksForProject, type ApiTask } from '@/lib/tasks-api';
@@ -57,29 +57,6 @@ const STATUSES: TaskStatus[] = [
   'completed',
   'cancelled',
 ];
-
-function statusLabel(status: TaskStatus): string {
-  switch (status) {
-    case 'open':
-      return 'Open';
-    case 'backlog':
-      return 'Backlog';
-    case 'ready':
-      return 'Ready for agent';
-    case 'in_progress':
-      return 'In progress';
-    case 'review':
-      return 'Ready to review';
-    case 'merge':
-      return 'Ready to merge';
-    case 'waiting':
-      return 'Waiting';
-    case 'completed':
-      return 'Completed';
-    case 'cancelled':
-      return 'Cancelled';
-  }
-}
 
 function badgeClass(status: TaskStatus): string {
   switch (status) {
@@ -234,7 +211,7 @@ export function LiveTaskRail({
             title={task.title}
             type={task.task_type}
             priority={task.priority}
-            status={statusLabel(task.status)}
+            status={TASK_STATUS_LABELS[task.status]}
             statusBadge={badgeClass(task.status)}
           >
             {task.blocked ? <span className="badge badge-task-waiting">Blocked</span> : null}
@@ -417,7 +394,7 @@ function CreateTaskForm({
             <span className="form-label">Starting status</span>
             <select className="form-select form-select-compact" value={status}
               onChange={event => setStatus(event.target.value as TaskStatus)}>
-              {STATUSES.map(item => <option key={item} value={item}>{statusLabel(item)}</option>)}
+              {STATUSES.map(item => <option key={item} value={item}>{TASK_STATUS_LABELS[item]}</option>)}
             </select>
           </label>
         </TaskLabelCreateFields>
@@ -579,7 +556,7 @@ function DependencyPicker({
                 onClick={() => setSelected(candidate)}
               >
                 <span>{candidate.short_id} · {candidate.title}</span>
-                <span className={`badge ${badgeClass(candidate.status)}`}>{statusLabel(candidate.status)}</span>
+                <span className={`badge ${badgeClass(candidate.status)}`}>{TASK_STATUS_LABELS[candidate.status]}</span>
               </li>
             ))}
           </ul>
@@ -687,7 +664,7 @@ function TaskDependencies({
                     <button type="button" className="task-view-blocker" onClick={() => onSelectTask(link)}>
                       {link.short_id} · {link.title}
                     </button>
-                    <span className={`badge ${badgeClass(link.status)}`}>{statusLabel(link.status)}</span>
+                    <span className={`badge ${badgeClass(link.status)}`}>{TASK_STATUS_LABELS[link.status]}</span>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -984,7 +961,7 @@ function TaskEditor({
             >
               {STATUSES.map((item) => (
                 <option key={item} value={item}>
-                  {statusLabel(item)}
+                  {TASK_STATUS_LABELS[item]}
                 </option>
               ))}
             </select>
@@ -1087,8 +1064,8 @@ function TaskEditor({
             if (item.type === 'status_change') {
               return (
                 <ChatMessage key={`${item.created_at}-${index}`}>
-                  {displayActor(item.actor)} moved <strong>{statusLabel(item.from)}</strong> →{' '}
-                  <strong>{statusLabel(item.to)}</strong>
+                  {displayActor(item.actor)} moved <strong>{TASK_STATUS_LABELS[item.from]}</strong> →{' '}
+                  <strong>{TASK_STATUS_LABELS[item.to]}</strong>
                 </ChatMessage>
               );
             }

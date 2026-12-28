@@ -2,23 +2,20 @@
 
 import { useMemo, useState } from 'react';
 import type { Task, TaskStatus, TaskType } from '@taskyard/protocol';
-import { PRIORITY_RANK, TASK_PRIORITIES, TASK_TYPES } from '@/lib/task-labels';
+import { PRIORITY_RANK, TASK_PRIORITIES, TASK_STATUS_LABELS, TASK_TYPES } from '@/lib/task-labels';
 import { RailFilterPopover } from '@/components/rail-filter';
 
-// D-007
-export const STATUS_OPTIONS: Array<{ id: TaskStatus; label: string }> = [
-  { id: 'waiting', label: 'Waiting' },
-  { id: 'merge', label: 'Ready to merge' },
-  { id: 'review', label: 'Ready to review' },
-  { id: 'in_progress', label: 'In progress' },
-  { id: 'ready', label: 'Ready for agent' },
-  { id: 'open', label: 'Open' },
-  { id: 'backlog', label: 'Backlog' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'cancelled', label: 'Cancelled' },
+export const STATUS_OPTIONS = (Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map(
+  (id) => ({ id, label: TASK_STATUS_LABELS[id] }),
+);
+
+// Pin Open in the menu without changing task sorting or group order.
+export const FILTER_STATUS_OPTIONS = [
+  ...STATUS_OPTIONS.filter(({ id }) => id === 'open'),
+  ...STATUS_OPTIONS.filter(({ id }) => id !== 'open'),
 ];
 
-const STATUS_RANK: Record<TaskStatus, number> = Object.fromEntries(
+const STATUS_RANK = Object.fromEntries(
   STATUS_OPTIONS.map((opt, index) => [opt.id, index]),
 ) as Record<TaskStatus, number>;
 
@@ -321,7 +318,7 @@ export function TaskRailFilterButton({
 
       <h3>Status</h3>
       <div className="ta35-filter-options">
-        {STATUS_OPTIONS.map((opt) => (
+        {FILTER_STATUS_OPTIONS.map((opt) => (
           <label key={opt.id} className="ta35-filter-option">
             <input
               type="checkbox"

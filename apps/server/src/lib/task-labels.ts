@@ -1,4 +1,17 @@
-import type { Task, TaskPriority, TaskType } from '@taskyard/protocol';
+import type { Task, TaskPriority, TaskStatus, TaskType } from '@taskyard/protocol';
+
+// D-007. Key order determines status sorting and grouping in the task rail.
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  waiting: 'Waiting',
+  merge: 'Ready to merge',
+  review: 'Ready to review',
+  in_progress: 'In progress',
+  ready: 'Ready for agent',
+  open: 'Open',
+  backlog: 'Backlog',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
 
 export const TASK_TYPES: Array<{ id: TaskType; label: string; swatch: string }> = [
   { id: 'feature', label: 'Feature', swatch: 'type-feature' },
