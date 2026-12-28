@@ -22,8 +22,9 @@
 }
 .comment-set > button:hover { filter: brightness(1.1); }
 .comment-set > button:focus-visible { outline-offset: -3px; }
-.comment-set > button img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.comment-set.single > button { max-width: 300px; aspect-ratio: 5/3; }
+.comment-set > button img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.comment-set.single > button { max-width: min(100%, 300px); width: fit-content; }
+.comment-set.single > button img { width: auto; height: auto; max-width: 100%; max-height: 300px; }
 .task-view-agent .comment-set.single > button { margin-left: auto; }
 .comment-set.mosaic { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .comment-set.mosaic > button { aspect-ratio: 1.9; }

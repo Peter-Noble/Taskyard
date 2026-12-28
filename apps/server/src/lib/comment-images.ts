@@ -10,6 +10,11 @@ async function prepare(file: File): Promise<PreparedImage> {
     const source = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000 });
     const meta = await source.metadata();
     if ('image/' + meta.format !== file.type || (meta.pages ?? 1) > 1) throw Error();
+    const { width, height } = meta;
+    if (!width || !height) throw Error();
+    if (Math.max(width, height) > 40 * Math.min(width, height)) {
+      throw new TaskError('Image aspect ratio cannot exceed 40:1 in either direction.');
+    }
     const { data: image, info } = await source.rotate()
       .resize(2048, 2048, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
