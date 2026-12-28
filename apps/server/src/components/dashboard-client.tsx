@@ -256,7 +256,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             ) : requestedTaskId && !selectedTaskId ? (
               <p className="empty-state" role="status">{currentTask ? 'Task unavailable.' : 'Loading task…'}</p>
             ) : (
-              <div className="center-view task-detail-view">
+              <div className="center-view task-detail-view" data-header-design={params.get("ta-46-design")}>
                 <LiveTaskDetail
                   projectId={liveProjectId}
                   projects={visibleProjects}

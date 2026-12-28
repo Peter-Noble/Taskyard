@@ -4825,3 +4825,80 @@ span.ta35-label-pill {
     min-width: 0;
   }
 }
+
+/* TA-46 header prototype */
+.task-back { display: none; }
+.task-header-meta { display: contents; }
+
+[data-header-design="A"] {
+  .task-view-head {
+    height: auto;
+    max-height: none;
+    padding: 0;
+  }
+
+  .task-view-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 8px 12px;
+    height: auto;
+  }
+
+  .task-view-heading, .task-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-back {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  .task-detail-title, .task-view-inline-meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .task-header-meta {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+
+  .task-view-top-actions {
+    grid-area: 1 / 2;
+  }
+
+  .ta35-labels-pills, .ta35-label-pill-wrap, .ta35-label-pill, .task-view-inline-meta {
+    max-width: 100%;
+  }
+
+  .task-view-details-toggle, .task-view-status-badge, .ta35-label-pill {
+    height: auto;
+    min-height: 32px;
+    overflow-wrap: anywhere;
+  }
+
+  .task-view-details-toggle { color: var(--fg); }
+
+  @container (max-width: 640px) {
+    .task-view-details-toggle span { display: none; }
+    .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
+  }
+
+  @container (max-width: 480px) {
+    .task-view-top { grid-template-columns: minmax(0, 1fr); }
+    .task-view-top-actions { grid-area: auto; margin: 0; }
+  }
+}
