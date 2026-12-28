@@ -1975,21 +1975,6 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-.port-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.port-chip {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--accent);
-}
-
 .action-stack {
   display: flex;
   flex-direction: column;

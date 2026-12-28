@@ -73,7 +73,6 @@ export function ThreadDetailClient({ initialThread }: ThreadDetailClientProps) {
 
   const canKill = ['pending', 'spawning', 'running', 'paused'].includes(thread.status);
   const canClose = ['completed', 'error'].includes(thread.status);
-  const webUrl = thread.web_port && machineIp ? `http://${machineIp}:${thread.web_port}` : null;
   const showFollowUp = canSendFollowUp(thread.status);
 
   return (
@@ -148,17 +147,6 @@ export function ThreadDetailClient({ initialThread }: ThreadDetailClientProps) {
                   : formatDuration(thread.created_at)}
               </dd>
             </dl>
-
-            {thread.web_port ? (
-              <>
-                <h2 className="card-title">Preview</h2>
-                <div className="port-links">
-                  <a className="port-chip" href={webUrl ?? '#'} target="_blank" rel="noreferrer" onClick={(e) => { if (!webUrl) e.preventDefault(); }}>
-                    Web :{thread.web_port}
-                  </a>
-                </div>
-              </>
-            ) : null}
 
             <div className="action-stack">
               {canKill ? (

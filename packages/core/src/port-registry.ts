@@ -1,5 +1,5 @@
 import { portAllocations } from '@taskyard/db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { TaskyardDb } from '@taskyard/db';
 import { getMachineById } from './machines.js';
 
@@ -14,7 +14,7 @@ export function allocatePorts(
   db: TaskyardDb,
   machineId: string,
   threadId: string,
-): { web: number; rustdesk: number } {
+): { web: number } {
   const machine = getMachineById(db, machineId);
   if (!machine) throw new Error(`Machine not found: ${machineId}`);
 
@@ -29,18 +29,14 @@ export function allocatePorts(
     );
 
     let web: number | undefined;
-    let rustdesk: number | undefined;
 
     for (let p = machine.portRangeStart; p <= machine.portRangeEnd; p++) {
       if (used.has(p)) continue;
-      if (web === undefined) web = p;
-      else {
-        rustdesk = p;
-        break;
-      }
+      web = p;
+      break;
     }
 
-    if (web === undefined || rustdesk === undefined) {
+    if (web === undefined) {
       throw new PortExhaustedError(machineId);
     }
 
@@ -48,11 +44,8 @@ export function allocatePorts(
     db.insert(portAllocations)
       .values({ port: web, machineId, threadId, purpose: 'web', allocatedAt: now })
       .run();
-    db.insert(portAllocations)
-      .values({ port: rustdesk, machineId, threadId, purpose: 'rustdesk', allocatedAt: now })
-      .run();
 
-    return { web, rustdesk };
+    return { web };
   });
 }
 
