@@ -61,7 +61,7 @@ const STATUSES: TaskStatus[] = [
 function badgeClass(status: TaskStatus): string {
   switch (status) {
     case 'ready':
-      return 'badge-task-ready';
+      return 'badge-agent-ready';
     case 'open':
       return 'badge-task-open';
     case 'in_progress':
@@ -77,6 +77,35 @@ function badgeClass(status: TaskStatus): string {
     default:
       return 'badge-task-backlog';
   }
+}
+
+export function ReadyBadgePreview() {
+  const options = [
+    ['A · Violet', '#6335a5', '#f2ebff', '#cbb5eb'],
+    ['B · Teal', '#00685c', '#def8f2', '#8dcfc3'],
+    ['C · Rose', '#a12660', '#ffeaf3', '#edb1cd'],
+    ['D · Indigo', '#3843aa', '#e9ecff', '#aeb8fa'],
+  ];
+  return (
+    <section style={{ position: 'fixed', inset: 'var(--header-h) 0 0', zIndex: 10, overflow: 'auto', background: 'var(--surface)', padding: 32 }}>
+      <div style={{ maxWidth: 660, margin: 'auto' }}>
+        <h2>Task statuses</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, margin: '20px 0 36px' }}>
+          {STATUSES.map(status => (
+            <span key={status} className={`badge ${badgeClass(status)}`}>{TASK_STATUS_LABELS[status]}</span>
+          ))}
+        </div>
+        <h2>Ready for agent</h2>
+        {options.map(([label, color, background, borderColor]) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '16px 0', borderBottom: '1px solid var(--border)' }}>
+            <strong style={{ width: 96 }}>{label}</strong>
+            <span className="badge" style={{ color, background, borderColor }}>{TASK_STATUS_LABELS.ready}</span>
+            <code>{color}</code>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 async function readError(res: Response): Promise<string> {

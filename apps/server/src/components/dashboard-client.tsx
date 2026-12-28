@@ -8,7 +8,7 @@ import { SearchDialog } from '@/components/search-dialog';
 import { ChatStream, StreamHeaderSub } from '@/components/chat-stream';
 import { MachineDock, ThreadRailAside, ThreadRailHead } from '@/components/machine-dock';
 import { NewThreadModal } from '@/components/new-thread-modal';
-import { LiveTaskDetail, LiveTaskRail, type TaskReference } from '@/components/live-task-board';
+import { ReadyBadgePreview, LiveTaskDetail, LiveTaskRail, type TaskReference } from '@/components/live-task-board';
 import { WorkspaceSeams } from '@/components/workspace-seams';
 import { type PanelVisibility } from '@/lib/panel-visibility';
 import { useEventStream } from '@/lib/hooks/use-event-stream';
@@ -308,6 +308,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
         />
       )}
     >
+      {params.get("ta-72-design") === "A" && <ReadyBadgePreview />}
       <WorkspaceSeams
         initialPanels={initialPanels}
         detailOpen={detailOpen}

@@ -1294,6 +1294,12 @@ a:hover {
   background: var(--waiting-bg);
 }
 
+.badge-agent-ready {
+  color: #6335a5;
+  background: #f2ebff;
+  border-color: #cbb5eb;
+}
+
 .badge-task-ready {
   color: var(--muted);
   background: var(--surface-elevated);

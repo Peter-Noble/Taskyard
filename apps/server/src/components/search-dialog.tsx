@@ -9,7 +9,7 @@ type InternalSearchStatus = Exclude<SearchResult, { type: 'ticket' }>['status'];
 const STATUS_BADGES: Record<InternalSearchStatus, { badge: string; label: string }> = {
   open: { badge: 'badge-task-open', label: 'Open' },
   backlog: { badge: 'badge-task-backlog', label: 'Backlog' },
-  ready: { badge: 'badge-task-ready', label: 'Ready for agent' },
+  ready: { badge: 'badge-agent-ready', label: 'Ready for agent' },
   in_progress: { badge: 'badge-task-progress', label: 'In progress' },
   review: { badge: 'badge-task-review', label: 'Ready to review' },
   merge: { badge: 'badge-task-merge', label: 'Ready to merge' },
