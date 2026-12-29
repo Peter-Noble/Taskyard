@@ -3054,6 +3054,7 @@ html:has(body.launcher-page) {
 }
 
 .task-view-status-badge {
+  height: 24px;
   margin-left: 0;
   flex: 0 0 auto;
   cursor: pointer;
