@@ -2,31 +2,7 @@ import { useRef, useState } from 'react';
 
 import './review-preview.css';
 
-function Badge() {
-  return <span className="badge badge-task-review">Ready to review</span>;
-}
-
-export function ReviewHeading({ design }: { design: string }) {
-  return (
-    <div className="review-heading">
-      {design === 'A' && <Badge />}
-      {design === 'B' && <><Badge /><strong>Approve the work or send it back with feedback.</strong></>}
-      {design === 'C' && <strong>Review feedback</strong>}
-      <select aria-label="Preview style" value={design} className="form-select form-select-compact"
-        onChange={event => {
-          const url = new URL(location.href);
-          url.searchParams.set('ta-22-design', event.target.value);
-          window.history.replaceState(null, '', url);
-        }}>
-        <option value="A">A · Heading</option>
-        <option value="B">B · Banner</option>
-        <option value="C">C · Actions</option>
-      </select>
-    </div>
-  );
-}
-
-export function ReviewPreview({ comment, images, design }: { comment: string; images: number; design: string }) {
+export function ReviewPreview({ comment, images }: { comment: string; images: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [accept, setAccept] = useState(false);
   const [done, setDone] = useState(false);
@@ -39,7 +15,6 @@ export function ReviewPreview({ comment, images, design }: { comment: string; im
 
   return (
     <div className="review-actions">
-      {design === 'C' && <Badge />}
       <button type="button" className="btn btn-primary" onClick={() => preview(true)}>Ready to merge</button>
       <button type="button" className="btn" disabled={!comment.trim()} onClick={() => preview(false)}>Send feedback</button>
       <dialog ref={dialog} className="review-confirm" aria-labelledby="review-title">

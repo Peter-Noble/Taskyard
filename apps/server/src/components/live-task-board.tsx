@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { ReviewPreview, ReviewHeading } from './review-preview';
+import { ReviewPreview } from './review-preview';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -1121,8 +1121,7 @@ function TaskEditor({
             );
           })}
         </div>
-        <footer className="task-compose-footer" data-review={reviewPreview ? reviewDesign : undefined}>
-          {reviewPreview && <ReviewHeading design={reviewDesign} />}
+        <footer className="task-compose-footer" data-review={reviewPreview || undefined}>
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
             onChange={event => {
               if (event.target.files) attach(event.target.files);
@@ -1137,7 +1136,7 @@ function TaskEditor({
           </div>}
           <ChatCommentComposer
             actions={reviewPreview ? (
-              <ReviewPreview design={reviewDesign} key={task.id} comment={comment} images={files.length} />
+              <ReviewPreview key={task.id} comment={comment} images={files.length} />
             ) : undefined}
             attachments={{
               add: attach,
