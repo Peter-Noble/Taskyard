@@ -1,5 +1,6 @@
 'use client';
 
+import { ShortcutReference } from './shortcut-reference';
 import { useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { useSessionPerson } from '@/components/providers';
@@ -168,6 +169,7 @@ export function AccountClient({ cliSessions }: { cliSessions: TerminalSession[] 
           </button>
         </form>
 
+        <ShortcutReference />
         {terminalSessions.length > 0 ? (
           <section>
             <h2>Terminal sessions</h2>

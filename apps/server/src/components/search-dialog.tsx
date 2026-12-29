@@ -65,6 +65,7 @@ export function SearchDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const activeResultRef = useRef<HTMLButtonElement>(null);
   const entityLabel = `${entity}s`;
@@ -73,15 +74,18 @@ export function SearchDialog({
   const allScopeLabel = entity === 'idea' ? 'All collections' : 'All projects';
 
   const openSearch = useCallback(() => {
-    if (disabled) return;
+    if (disabled || open) return;
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSearchAll(!scopeId);
     setError(null);
     setOpen(true);
-  }, [disabled, scopeId]);
+  }, [disabled, scopeId, open]);
 
   const closeSearch = useCallback(() => {
     setOpen(false);
-    triggerRef.current?.focus();
+    const previous = previousFocus.current;
+    if (previous?.isConnected && previous !== document.body) previous.focus({ preventScroll: true });
+    else triggerRef.current?.focus();
   }, []);
 
   useEffect(() => {
