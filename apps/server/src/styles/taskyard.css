@@ -4803,6 +4803,7 @@ span.ta35-label-pill {
   }
 
   .task-view-status-badge {
+    min-height: 32px;
     text-transform: none;
   }
 
