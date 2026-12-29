@@ -69,15 +69,39 @@ export function QuestionPreview({ submit }: { submit: (answers: PreviewAnswer[])
         event.preventDefault();
         if (count === questions.length) submit(answers);
       }}>
-      <div className="question-body">
-        <div className="question-index" ref={nav} role="group" aria-label="Questions"
-          onKeyDown={event => {
-            const last = questions.length - 1;
-            const next = { ArrowLeft: Math.max(0, current - 1), ArrowRight: Math.min(last, current + 1),
-              ArrowUp: Math.max(0, current - 1), ArrowDown: Math.min(last, current + 1),
-              Home: 0, End: last }[event.key];
-            if (next !== undefined) { event.preventDefault(); move(next); }
-          }}>
+      <div className="question-body" onKeyDown={event => {
+        if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const target = event.target;
+        if (!(target instanceof HTMLElement)) return;
+        if (target === customInput.current) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            move(current);
+          }
+          return;
+        }
+        const radio = target instanceof HTMLInputElement && target.type === 'radio';
+        if (!radio && !nav.current?.contains(target)) return;
+
+        const last = questions.length - 1;
+        const next = { ArrowLeft: Math.max(0, current - 1), ArrowRight: Math.min(last, current + 1),
+          Home: 0, End: last }[event.key];
+        if (next !== undefined) {
+          event.preventDefault();
+          move(next);
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          const options = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input[type=radio]'));
+          const index = options.findIndex(option => option === target);
+          const delta = event.key === 'ArrowUp' ? -1 : 1;
+          const start = delta === 1 ? 0 : options.length - 1;
+          options[index < 0 ? start : Math.max(0, Math.min(options.length - 1, index + delta))]?.focus();
+        } else if (radio && event.key === 'Enter') {
+          event.preventDefault();
+          if (!event.repeat) target.click();
+        }
+      }}>
+        <div className="question-index" ref={nav} role="group" aria-label="Questions">
           {questions.map((q, i) => {
             const answer = answers[i]!;
             return (
@@ -120,10 +144,9 @@ export function QuestionPreview({ submit }: { submit: (answers: PreviewAnswer[])
         onChange={event => { if (event.target.files) attach(event.target.files); event.target.value = ''; }} />
       <div className="question-nav">
         <button type="button" className="btn btn-ghost" onClick={() => picker.current?.click()}>+ Images</button>
-        <span className="form-help">Alt + 1–3 · Ctrl/⌘ + Enter</span>
         <button className="btn btn-primary" type="submit" disabled={count !== questions.length}>Submit</button>
       </div>
-      <small className="form-help">Preview only · Ctrl/⌘ + Enter finds the first gap or submits when complete.</small>
+      <small className="form-help">← → Questions · ↑ ↓ Answers · Enter to pick<br />Preview only · Ctrl/⌘ + Enter finds the first gap or submits when complete.</small>
     </form>
   );
 }
