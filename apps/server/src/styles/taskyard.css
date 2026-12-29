@@ -5047,3 +5047,54 @@ span.ta35-label-pill {
   border: 1px solid var(--border);
   padding-inline: 6px;
 }
+
+/* Temporary agent question composer. */
+.question-footer {
+  max-height: 85%;
+  overflow-y: auto;
+}
+
+.question-preview fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+.question-preview legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.question-preview label, .question-nav {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.question-preview label {
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.question-preview textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.question-nav > :last-child {
+  margin-inline-start: auto;
+}
+
+.question-nav [aria-current] {
+  background: var(--fg);
+  color: var(--surface);
+}
+
+.question-nav button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

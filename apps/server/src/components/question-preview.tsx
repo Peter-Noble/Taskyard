@@ -1,61 +1,72 @@
-import { useSearchParams } from 'next/navigation';
-import { ChatMessage } from './chat-message';
 import { useState } from 'react';
+import { ChatMessage } from './chat-message';
 
 const questions = [
   { prompt: 'Who should see the new dashboard?', choices: ['Everyone', 'Admins only'] },
   { prompt: 'Which view should open first?', choices: ['Tasks', 'Threads'] },
+  { prompt: 'How should we roll out the change?', choices: ['All at once', 'Start with a pilot'] },
 ];
 
-export function QuestionPreview() {
-  const params = useSearchParams();
-  const variant = params.get('ta-80-design');
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState(['', '']);
-  const [sent, setSent] = useState(false);
-  if (!variant || !['A', 'C'].includes(variant)) return null;
+export function QuestionPreview({ submit, addImages }: {
+  submit: (answers: string[]) => void;
+  addImages: () => void;
+}) {
+  const [current, setCurrent] = useState(0);
+  const [responses, setResponses] = useState(() => questions.map(() => ({ choice: '', custom: '' })));
+  const answers = responses.map(r => r.choice || r.custom.trim());
+  const count = answers.filter(Boolean).length;
+  const question = questions[current]!;
+  const response = responses[current]!;
 
-  const form = (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <strong>{variant === 'C' ? `Question ${step + 1} of 2` : 'Agent needs your input'}</strong>
-      {questions.map(({ prompt, choices }, index) => {
-        if (variant === 'C' && step !== index) return null;
-        const answer = (text: string) => setAnswers(answers.map((v, i) => i === index ? text : v));
-        return (
-          <div key={prompt}>
-            <label>{prompt}
-              <input className="form-input" placeholder="Type an answer or choose below"
-                value={answers[index]} onChange={event => answer(event.target.value)} />
-            </label>
-            {choices.map(choice => (
-              <button key={choice} className="btn btn-sm" aria-pressed={answers[index] === choice}
-                onClick={() => answer(choice)}>{choice}</button>
-            ))}
-          </div>
-        );
-      })}
-      <div>
-        {variant === 'C' && step === 1 && <button className="btn" onClick={() => setStep(0)}>Back</button>}
-        {variant === 'C' && step === 0 ?
-          <button className="btn btn-primary" disabled={!answers[0]?.trim()} onClick={() => setStep(1)}>Next</button> :
-          <button className="btn btn-primary" disabled={answers.some(a => !a.trim())}
-            onClick={() => setSent(true)}>Send answers &amp; resume</button>}
-      </div>
-    </div>
-  );
+  function update(choice: string, custom: string) {
+    setResponses(rows => rows.map((row, i) => i === current ? { choice, custom } : row));
+  }
 
-  const url = new URLSearchParams(params.toString());
-  url.set('ta-80-design', variant === 'A' ? 'C' : 'A');
   return (
-    <ChatMessage role="assistant" header={<>
-      <strong>Agent · Questions</strong>
-      <a href={'?' + url}>Preview only · Try {variant === 'A' ? 'one at a time' : 'all questions'}</a>
-    </>}>
-      <section>
-        {sent ? <div>Resumed · {answers.join(' · ')} <button className="btn btn-sm" onClick={() => {
-          setSent(false); setAnswers(['', '']); setStep(0);
-        }}>Reset</button></div> : form}
-      </section>
+    <form className="question-preview" onSubmit={event => {
+      event.preventDefault();
+      if (count === questions.length) submit(answers);
+    }}>
+      <div className="question-nav">
+        {questions.map((q, i) => (
+          <button key={q.prompt} type="button" className="btn"
+            aria-current={i === current ? 'step' : undefined}
+            aria-label={`Question ${i + 1}, ${answers[i] ? 'answered' : 'unanswered'}`}
+            title={q.prompt} onClick={() => setCurrent(i)}>
+            {i + 1} {answers[i] ? '✓' : '○'}
+          </button>
+        ))}
+        <span role="status">{count} of {questions.length} answered</span>
+      </div>
+      <fieldset key={current}>
+        <legend>{question.prompt}</legend>
+        {question.choices.map(choice => (
+          <label key={choice}>
+            <input type="radio" name="answer" checked={response.choice === choice}
+              onChange={() => update(choice, '')} />
+            {choice}
+          </label>
+        ))}
+        <textarea className="chat-compose-input" id="live-task-comment" rows={1}
+          aria-label="Custom answer" placeholder="Type your own answer…"
+          value={response.custom} onChange={event => update('', event.target.value)} />
+      </fieldset>
+      <div className="question-nav">
+        <button type="button" className="btn btn-ghost" onClick={addImages}>+ Images</button>
+        <span className="form-help">Preview only</span>
+        <button className="btn btn-primary" type="submit" disabled={count !== questions.length}>Submit</button>
+      </div>
+    </form>
+  );
+}
+
+export function AnswerPreview({ answers, images }: { answers: string[]; images: File[] }) {
+  return (
+    <ChatMessage role="user" header="You · Preview comment">
+      {questions.map((q, i) => (
+        <p key={q.prompt} style={{ whiteSpace: 'pre-wrap' }}><strong>{q.prompt}</strong><br />{answers[i]}</p>
+      ))}
+      {images.map((image, i) => <span key={i}>{image.name} </span>)}
     </ChatMessage>
   );
 }
