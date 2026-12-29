@@ -4915,3 +4915,41 @@ span.ta35-label-pill {
     .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
   }
 }
+
+.task-project-picker,
+.task-status-options {
+  padding: var(--space-3);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px #0002;
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.task-project-picker[open] {
+  display: grid;
+  gap: var(--space-2);
+  width: min(26rem, 95vw);
+}
+
+.task-project-picker input {
+  position: sticky;
+  top: 0;
+}
+
+.task-status-options {
+  position: absolute;
+  top: 100%;
+  right: var(--space-2);
+  z-index: 10;
+}
+
+.task-status-options [role='option'] {
+  padding: var(--space-2);
+}
+
+.task-status-options [aria-selected='true'] {
+  color: var(--surface);
+  background: var(--fg);
+}

@@ -21,6 +21,12 @@ function renderCreateFields(overrides: Partial<TaskLabelValues<TaskPriority | nu
 }
 
 describe('TaskLabelCreateFields', () => {
+  it('orders priorities from critical down to unset for arrow navigation', () => {
+    const html = renderCreateFields({ priority: null });
+    const options = Array.from(html.matchAll(/<option[^>]*>([^<]+)<\/option>/g), match => match[1]);
+    expect(options.slice(-5)).toEqual(['Critical', 'High', 'Medium', 'Low', 'No priority']);
+  });
+
   it('shows a coloured swatch for the selected priority', () => {
     const html = renderCreateFields({ priority: 'high' });
 
