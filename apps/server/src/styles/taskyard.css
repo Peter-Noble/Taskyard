@@ -4184,11 +4184,11 @@ html:has(body.launcher-page) {
 }
 
 /* Keep Type / Priority / Category controls the same height in the create row */
-.ta35-labels-control,
 .task-editor .ta35-label-pill {
   height: 32px;
 }
 
+.ta35-labels-control,
 .ta35-labels-row .form-select-compact,
 .ta35-labels-row .form-input-compact {
   box-sizing: border-box;
