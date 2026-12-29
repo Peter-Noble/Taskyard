@@ -1,4 +1,5 @@
 import { useSearchParams } from 'next/navigation';
+import { ChatMessage } from './chat-message';
 import { useState } from 'react';
 
 const questions = [
@@ -11,9 +12,8 @@ export function QuestionPreview() {
   const variant = params.get('ta-80-design');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState(['', '']);
-  const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
-  if (!variant || !['A', 'B', 'C'].includes(variant)) return null;
+  if (!variant || !['A', 'C'].includes(variant)) return null;
 
   const form = (
     <div style={{ display: 'grid', gap: 10 }}>
@@ -39,27 +39,22 @@ export function QuestionPreview() {
         {variant === 'C' && step === 0 ?
           <button className="btn btn-primary" disabled={!answers[0]?.trim()} onClick={() => setStep(1)}>Next</button> :
           <button className="btn btn-primary" disabled={answers.some(a => !a.trim())}
-            onClick={() => { setSent(true); setOpen(false); }}>Send answers & resume</button>}
-        {open && <button className="btn" onClick={() => setOpen(false)}>Close</button>}
       </div>
     </div>
   );
+
+  const url = new URLSearchParams(params.toString());
+  url.set('ta-80-design', variant === 'A' ? 'C' : 'A');
   return (
-    <section style={{ flexShrink: 0, maxHeight: '55%', overflow: 'auto', padding: 14,
-      borderLeft: '3px solid #36887b', background: '#36887b10', display: 'grid', gap: 12 }}>
-      <div>Preview only · {['Inline', 'Dialog', 'One at a time'].map((name, i) => {
-        const url = new URLSearchParams(params.toString());
-        const letter = String.fromCharCode(65 + i);
-        url.set('ta-80-design', letter);
-        return <a key={name} className={'btn btn-sm ' + (letter === variant ? 'btn-primary' : '')}
-          href={'?' + url.toString()}>{name}</a>;
-      })}</div>
-      {sent ? <div>Resumed · {answers.join(' · ')} <button className="btn" onClick={() => {
-        setSent(false); setAnswers(['', '']); setStep(0);
-      }}>Reset</button></div> : variant !== 'B' ? form : open ?
-        <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setOpen(false)}
-          style={{ border: 0, borderRadius: 12 }}>{form}</dialog> :
-        <button className="btn btn-primary" onClick={() => setOpen(true)}>Answer 2 questions…</button>}
-    </section>
+    <ChatMessage role="assistant" header={<>
+      <strong>Agent · Questions</strong>
+      <a href={'?' + url}>Preview only · Try {variant === 'A' ? 'one at a time' : 'all questions'}</a>
+    </>}>
+      <section>
+        {sent ? <div>Resumed · {answers.join(' · ')} <button className="btn btn-sm" onClick={() => {
+          setSent(false); setAnswers(['', '']); setStep(0);
+        }}>Reset</button></div> : form}
+      </section>
+    </ChatMessage>
   );
 }

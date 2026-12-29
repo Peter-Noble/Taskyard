@@ -1051,7 +1051,6 @@ function TaskEditor({
         ) : null}
         {error ? <p className="form-help task-view-error">{error}</p> : null}
       </header>
-      <QuestionPreview key={task.id} />
       <div className="task-view-feed task-view-sides">
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {
@@ -1097,6 +1096,7 @@ function TaskEditor({
               </ChatMessage>
             );
           })}
+          <QuestionPreview key={task.id} />
         </div>
         <footer className="task-compose-footer">
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
