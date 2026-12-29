@@ -191,7 +191,7 @@ function ensureBriefHistory(db: TaskyardDb, row: typeof tasks.$inferSelect) {
 }
 
 function listRecentActivity(db: TaskyardDb, taskId: string, limit = 50): TaskActivity[] {
-  return db
+  const entries = db
     .select()
     .from(taskActivity)
     .where(eq(taskActivity.taskId, taskId))
@@ -200,6 +200,22 @@ function listRecentActivity(db: TaskyardDb, taskId: string, limit = 50): TaskAct
     .all()
     .map(formatTaskActivity)
     .reverse();
+
+  const history: TaskActivity[] = [];
+  for (const entry of entries) {
+    const last = history.at(-1);
+    if (
+      entry.type === 'status_change' && last?.type === 'status_change' &&
+      entry.actor === last.actor && entry.from === last.to &&
+      Date.parse(entry.created_at) - Date.parse(last.created_at) <= 60 * 60 * 1000
+    ) {
+      last.to = entry.to;
+      last.created_at = entry.created_at;
+    } else {
+      history.push(entry);
+    }
+  }
+  return history.filter(entry => entry.type !== 'status_change' || entry.from !== entry.to);
 }
 
 function blockedIdSet(db: TaskyardDb, taskIds: string[]): Set<string> {
@@ -494,7 +510,7 @@ export function updateTask(
   if (req.title !== undefined) {
     const title = req.title.trim();
     if (!title) throw new TaskError('title is required');
-    values.title = title;
+    if (title !== existing.title) values.title = title;
   }
 
   if (req.description !== undefined) {
@@ -557,6 +573,7 @@ export function updateTask(
   }
 
   db.update(tasks).set(values).where(eq(tasks.id, existing.id)).run();
+  if (values.title) recordChange(db, existing.id, who, 'renamed the task', `${existing.title} → ${values.title}`);
   return getTaskById(db, existing.id);
 }
 

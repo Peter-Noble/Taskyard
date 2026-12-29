@@ -381,12 +381,17 @@ function CreateTaskForm({
 
   return (
     <div className="task-detail-pane">
-      <form className="task-editor" onSubmit={submit}>
+      <form className="task-editor" onSubmit={submit} onKeyDown={event => {
+        if (event.key !== "Enter" || !event.ctrlKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (!event.repeat && !saving && projectId) event.currentTarget.requestSubmit();
+      }}>
         <label className="form-field">
           <span className="form-label">Title</span>
           <input className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <TaskLabelCreateFields
+          usePills
           value={labels}
           onChange={setLabels}
           categorySuggestions={categorySuggestions}
@@ -710,6 +715,7 @@ function TaskEditor({
 }) {
   const person = useSessionPerson();
   const [task, setTask] = useState<TaskDetail | null>(null);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [briefDraft, setBriefDraft] = useState('');
   const [briefEditing, setBriefEditing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -739,6 +745,7 @@ function TaskEditor({
     if (resetUi) {
       setBriefEditing(false);
       setDetailsOpen(false);
+      setTitleDraft(null);
       setBriefDraft(next.description);
       return;
     }
@@ -974,6 +981,20 @@ function TaskEditor({
         </div>
         {detailsOpen ? (
           <div className="task-view-details">
+            {titleDraft === null ? (
+              <button className="btn btn-sm" onClick={() => setTitleDraft(task.title)}>Rename task</button>
+            ) : (
+              <form className="task-view-detail-label-row" onSubmit={async (event) => {
+                event.preventDefault();
+                if (titleDraft.trim() && await patchTask({ title: titleDraft.trim() })) setTitleDraft(null);
+              }}>
+                <input autoFocus aria-label="Task title" className="form-input" value={titleDraft}
+                  onChange={event => setTitleDraft(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Escape') setTitleDraft(null); }} />
+                <button className="btn btn-primary btn-sm" disabled={!titleDraft.trim() || titleDraft.trim() === task.title}>Save</button>
+                <button type="button" className="btn btn-sm" onClick={() => setTitleDraft(null)}>Cancel</button>
+              </form>
+            )}
             <div className="task-view-detail-block">
               <div className="task-view-detail-label-row">
                 <span className="form-label">Brief</span>

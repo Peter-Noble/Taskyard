@@ -1,5 +1,5 @@
 // Bump this whenever the contract text changes. Keep the revision check in agents-file.unit.test.ts current.
-export const TASK_CLI_CONTRACT_REVISION = 4;
+export const TASK_CLI_CONTRACT_REVISION = 5;
 
 export const TASK_CLI_CONTRACT = `## Taskyard
 
@@ -8,6 +8,8 @@ A short id in the user's message, such as \`TA-14\`, is a task in this project. 
 Do not create Taskyard tasks for interactive experiments or one-off asks from the user. Do the work in the conversation. If you think something you are already working on should become a task, ask the user first; do not create it on your own.
 
 Present messages in a human-friendly way. Lead with the important result, use concise paragraphs and bullets when they help, and format code, paths, and commands with Markdown. Do not dump raw output or dense walls of text when a clear summary would be more useful. GitHub-flavored Markdown tables, task lists, strikethrough, and autolinks are supported, and single line breaks are preserved. Raw HTML and remote images are not rendered.
+
+When mentioning a task in your own chat, including progress updates and final summaries, link its short ID to the task. Use the server_url from \`.taskyard/project.json\` followed by \`/dashboard?task=<short_id>\`. For example, on taskyard.app use \`[TA-14](https://taskyard.app/dashboard?task=TA-14)\`.
 
 Persist progress with the \`taskyard task\` CLI. It prints JSON on stdout. The project id is already in \`.taskyard/project.json\`. The CLI reads that file. Do not set \`TASKYARD_PROJECT_ID\` and do not look the id up.
 

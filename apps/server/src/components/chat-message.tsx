@@ -81,11 +81,11 @@ export function ChatCommentComposer({
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !event.ctrlKey) return;
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (canPost) event.currentTarget.form?.requestSubmit();
+          if (!event.repeat && canPost) event.currentTarget.form?.requestSubmit();
         }}
-        placeholder="Add a comment…"
+        placeholder="Add a comment… Shift+Enter for a new line"
         autoComplete="off"
         rows={1}
       />
