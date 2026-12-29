@@ -380,7 +380,11 @@ function CreateTaskForm({
 
   return (
     <div className="task-detail-pane">
-      <form className="task-editor" onSubmit={submit}>
+      <form className="task-editor" onSubmit={submit} onKeyDown={event => {
+        if (event.key !== "Enter" || !event.ctrlKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (!event.repeat && !saving && projectId) event.currentTarget.requestSubmit();
+      }}>
         <label className="form-field">
           <span className="form-label">Title</span>
           <input className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
