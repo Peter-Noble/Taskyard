@@ -1,0 +1,30 @@
+.review-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.review-heading select { width: auto; margin-inline-start: auto; }
+[data-review=B] .review-heading {
+  padding: 10px 12px;
+  background: var(--waiting-bg);
+  border-inline-start: 4px solid var(--waiting);
+}
+[data-review=B] .badge-task-review {
+  background: var(--waiting);
+  color: var(--surface);
+}
+[data-review=C] .review-compose > .review-actions {
+  flex-basis: 100%;
+  align-items: center;
+}
+[data-review=C] .review-compose > .review-actions > button {
+  flex-grow: 0;
+}
+[data-review=C] .badge-task-review { margin-inline-end: auto; }
+@container (max-width: 520px) {
+  [data-review=C] .review-compose > .review-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+  [data-review=C] .badge-task-review { grid-column: 1 / -1; justify-self: start; }
+}
