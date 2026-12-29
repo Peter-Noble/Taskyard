@@ -5,17 +5,22 @@ import type { CommentImage } from '@taskyard/protocol';
 import './comment-images.css';
 
 export function CommentImages({ images }: { images: CommentImage[] }) {
-  const [start, setStart] = useState<number | null>(null);
-  const photos = images.map(({ id, width, height }, i) => ({
+  const photos = images.map(({ id }, i) => ({
     name: `Image ${i + 1} · ${width} × ${height}`,
     src: '/api/images/' + encodeURIComponent(id),
+    thumbnail: '/api/images/' + encodeURIComponent(id) + '?thumbnail',
   }));
+  return <PhotoSet photos={photos} />;
+}
+
+export function PhotoSet({ photos }: { photos: { src: string; name: string; thumbnail?: string }[] }) {
+  const [start, setStart] = useState<number | null>(null);
   return (
-    <div className={`comment-set ${images.length === 1 ? 'single' : 'mosaic'}`}>
-      {photos.slice(0, 4).map(({ src, name }, i) => (
+    <div className={`comment-set ${photos.length === 1 ? 'single' : 'mosaic'}`}>
+      {photos.slice(0, 4).map(({ src, name, thumbnail }, i) => (
         <button key={src} type="button" onClick={() => setStart(i)}>
-          <img loading="lazy" src={src + '?thumbnail'} alt={name} />
-          {i === 3 && images.length > 4 && <b>+{images.length - 4}</b>}
+          <img loading="lazy" src={thumbnail ?? src} alt={name} />
+          {i === 3 && photos.length > 4 && <b>+{photos.length - 4}</b>}
         </button>
       ))}
       {start !== null && <Viewer photos={photos} start={start} close={() => setStart(null)} />}

@@ -746,7 +746,7 @@ function TaskEditor({
     }
   }, [focusComment, task, onFocused]);
   const questionDesign = useSearchParams().get('ta-80-design') ?? '';
-  const questionMode = ['A', 'B', 'C'].includes(questionDesign);
+  const questionMode = questionDesign === 'A';
   const [answers, setAnswers] = useState<PreviewAnswer[] | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
@@ -1171,7 +1171,7 @@ function TaskEditor({
           </div>}
           {questionMode ? (
             answers ? <button className="btn" onClick={() => setAnswers(null)}>Reset preview</button> :
-              <QuestionPreview submit={setAnswers} design={questionDesign} />
+              <QuestionPreview submit={setAnswers} />
           ) : (
             <ChatCommentComposer
               attachments={{

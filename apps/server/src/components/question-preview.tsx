@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
 import { ChatMessage } from './chat-message';
-import { DraftImage } from './comment-images';
+import { DraftImage, PhotoSet } from './comment-images';
 import './question-preview.css';
 
 const questions = [
@@ -12,14 +12,14 @@ const questions = [
 
 export type PreviewAnswer = { text: string; files: File[] };
 
-export function QuestionPreview({ submit, design }: { submit: (answers: PreviewAnswer[]) => void; design: string }) {
+export function QuestionPreview({ submit }: { submit: (answers: PreviewAnswer[]) => void }) {
   const [current, setCurrent] = useState(0);
-  const [variant, setVariant] = useState(design);
-  const [rows, setRows] = useState(() => questions.map(() => ({ choice: '', custom: '', files: [] as File[] })));
+  const customInput = useRef<HTMLTextAreaElement>(null);
+  const [rows, setRows] = useState(() => questions.map(() => ({ choice: '', custom: '', other: false, files: [] as File[] })));
   const [error, setError] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   const nav = useRef<HTMLDivElement>(null);
-  const answers = rows.map(row => ({ text: row.choice || row.custom.trim(), files: row.files }));
+  const answers = rows.map(row => ({ text: row.other ? row.custom.trim() : row.choice, files: row.files }));
   const count = answers.filter(a => a.text).length;
   const question = questions[current]!;
   const response = rows[current]!;
@@ -30,8 +30,8 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
 
   function attach(files: FileList) {
     const added = Array.from(files);
-    if (rows.flatMap(row => row.files).length + added.length > MAX_COMMENT_IMAGES) {
-      return setError('Attach up to six images across all answers.');
+    if (response.files.length + added.length > MAX_COMMENT_IMAGES) {
+      return setError('Attach up to six images per answer.');
     }
     if (added.some(file => !COMMENT_IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES)) {
       return setError('Choose JPEG, PNG or WebP images up to 10 MiB each.');
@@ -47,7 +47,7 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
   }
 
   return (
-    <form className="question-preview" data-variant={variant}
+    <form className="question-preview"
       onPaste={event => {
         if (event.clipboardData.files.length) {
           event.preventDefault();
@@ -69,20 +69,6 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
         event.preventDefault();
         if (count === questions.length) submit(answers);
       }}>
-      <div className="question-nav">
-        <strong role="status">{count} of {questions.length} answered</strong>
-        <select aria-label="Preview style" className="form-select form-select-compact" value={variant}
-          onChange={event => {
-            setVariant(event.target.value);
-            const url = new URL(location.href);
-            url.searchParams.set('ta-80-design', event.target.value);
-            window.history.replaceState(null, '', url);
-          }}>
-          <option value="A">A · Steps</option>
-          <option value="B">B · Checklist</option>
-          <option value="C">C · Progress bar</option>
-        </select>
-      </div>
       <div className="question-body">
         <div className="question-index" ref={nav} role="group" aria-label="Questions"
           onKeyDown={event => {
@@ -100,8 +86,7 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
                 aria-label={`Question ${i + 1}, ${q.label}, ${answer.text ? 'answered' : 'unanswered'}, ${answer.files.length} images`}
                 title={q.prompt} onClick={() => move(i)}>
                 <span>{answer.text ? '✓' : i + 1}</span>
-                {variant !== 'C' && <b>{q.label}</b>}
-                {variant === 'B' && <small>{answer.text || 'Not answered'}</small>}
+                <b>{q.label}</b>
                 {!!answer.files.length && <small>+{answer.files.length} img</small>}
               </button>
             );
@@ -111,14 +96,19 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
           <legend>{current + 1}. {question.prompt}</legend>
           {question.choices.map(choice => (
             <label key={choice}>
-              <input type="radio" name="answer" checked={response.choice === choice}
-                onChange={() => update({ choice, custom: '' })} />
+              <input type="radio" name="answer" checked={!response.other && response.choice === choice}
+                onChange={() => update({ choice, other: false })} />
               {choice}
             </label>
           ))}
-          <textarea className="chat-compose-input" id="live-task-comment" rows={1}
-            aria-label="Custom answer" placeholder="Type your own answer…"
-            value={response.custom} onChange={event => update({ choice: '', custom: event.target.value })} />
+          <div className="custom-answer">
+            <input type="radio" name="answer" aria-label="Write a custom answer" checked={response.other}
+              onChange={() => { update({ other: true }); customInput.current?.focus(); }}
+              onClick={() => customInput.current?.focus()} />
+            <textarea ref={customInput} className="chat-compose-input" id="live-task-comment" rows={1}
+              aria-label="Custom answer" placeholder="Type your own answer…"
+              value={response.custom} onChange={event => update({ other: true, custom: event.target.value })} />
+          </div>
           {response.files.length > 0 && <div className="comment-tray">
             {response.files.map((file, i) => <DraftImage key={i} file={file} busy={false}
               remove={() => { setError(''); update({ files: response.files.filter((_, j) => i !== j) }); }} />)}
@@ -129,7 +119,7 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
       <input hidden type="file" multiple accept={COMMENT_IMAGE_TYPES.join(',')} ref={picker}
         onChange={event => { if (event.target.files) attach(event.target.files); event.target.value = ''; }} />
       <div className="question-nav">
-        <button type="button" className="btn btn-ghost" onClick={() => picker.current?.click()}>+ Images for Q{current + 1}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => picker.current?.click()}>+ Images</button>
         <span className="form-help">Alt + 1–3 · Ctrl/⌘ + Enter</span>
         <button className="btn btn-primary" type="submit" disabled={count !== questions.length}>Submit</button>
       </div>
@@ -138,26 +128,25 @@ export function QuestionPreview({ submit, design }: { submit: (answers: PreviewA
   );
 }
 
-function AnswerImage({ file }: { file: File }) {
-  const [src, setSrc] = useState<string>();
+function AnswerImages({ files }: { files: File[] }) {
+  const [photos, setPhotos] = useState<{ src: string; name: string }[]>([]);
   useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={file.name} /></a>;
+    const next = files.map(file => ({ src: URL.createObjectURL(file), name: file.name }));
+    setPhotos(next);
+    return () => next.forEach(photo => URL.revokeObjectURL(photo.src));
+  }, [files]);
+  return <PhotoSet photos={photos} />;
 }
 
 export function AnswerPreview({ answers }: { answers: PreviewAnswer[] }) {
-  return (
-    <ChatMessage role="user" header="You · Preview comment">
-      {questions.map((q, i) => (
-        <div className="preview-answer" key={q.prompt}>
-          <strong>{q.prompt}</strong>
-          <div>{answers[i]?.text}</div>
-          {answers[i]?.files.map((file, index) => <AnswerImage key={index} file={file} />)}
-        </div>
-      ))}
-    </ChatMessage>
-  );
+  return questions.map((q, i) => {
+    const answer = answers[i]!;
+    return (
+      <ChatMessage key={q.prompt} className="task-view-mine" header="You · Preview comment"
+        images={answer.files.length ? <AnswerImages files={answer.files} /> : null}>
+        <strong>{q.prompt}</strong>
+        <div style={{ whiteSpace: 'pre-wrap' }}>{answer.text}</div>
+      </ChatMessage>
+    );
+  });
 }
