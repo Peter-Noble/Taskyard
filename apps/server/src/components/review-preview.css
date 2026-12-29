@@ -7,8 +7,8 @@
   font-size: 13px;
 }
 .review-heading select { width: auto; margin-inline-start: auto; }
-[data-review=B] .review-heading {
-  padding: 10px 12px;
+.task-compose-footer[data-review=B] {
+  padding: 14px 16px;
   background: var(--waiting-bg);
   border-inline-start: 4px solid var(--waiting);
 }
