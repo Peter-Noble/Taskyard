@@ -14,6 +14,33 @@ type AppShellProps = {
   actions?: React.ReactNode;
 };
 
+function ThemeToggle() {
+  function toggle() {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = theme;
+    document.cookie = `ty-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  }
+
+  return (
+    <button type="button" className="theme-toggle" onClick={toggle} title="Toggle light and dark mode">
+      <span className="theme-moon">
+        <span className="visually-hidden">Switch to dark mode</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+        </svg>
+      </span>
+      <span className="theme-sun">
+        <span className="visually-hidden">Switch to light mode</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+        </svg>
+      </span>
+    </button>
+  );
+}
+
 function TicketStatusIndicators() {
   const { data, error } = useJsonFetch<{ hasTriage: boolean; hasOpen: boolean }>('/api/tickets/status-summary');
   if (!data || error) return null;
@@ -129,6 +156,7 @@ export function AppShell({ children, pageTitle, actions }: AppShellProps) {
               ))}
             </select>
           ) : null}
+          <ThemeToggle />
           {person ? (
             <Link
               href="/account"
