@@ -1,5 +1,6 @@
 'use client';
-import { ReviewPreview } from "./review-preview";
+import { useSearchParams } from 'next/navigation';
+import { ReviewPreview } from './review-preview';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -722,6 +723,7 @@ function TaskEditor({
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const [comment, setComment] = useState('');
+  const reviewPreview = useSearchParams().get('ta-22-design') === 'A';
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -1117,7 +1119,6 @@ function TaskEditor({
               </ChatMessage>
             );
           })}
-          <ReviewPreview key={task.id} />
         </div>
         <footer className="task-compose-footer">
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
@@ -1133,6 +1134,9 @@ function TaskEditor({
             ))}
           </div>}
           <ChatCommentComposer
+            actions={reviewPreview ? (
+              <ReviewPreview key={task.id} comment={comment} images={files.length} />
+            ) : undefined}
             attachments={{
               add: attach,
               count: files.length,

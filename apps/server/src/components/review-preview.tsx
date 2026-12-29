@@ -1,43 +1,47 @@
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
-import { ChatMessage } from './chat-message';
+import { useRef, useState } from 'react';
 
-export function ReviewPreview() {
-  const params = useSearchParams();
-  const variant = params.get('ta-22-design');
-  const [reject, setReject] = useState(false);
-  const [reason, setReason] = useState('');
-  const [result, setResult] = useState('');
-  if (!variant || !['A', 'B'].includes(variant)) return null;
+export function ReviewPreview({ comment, images }: { comment: string; images: number }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [accept, setAccept] = useState(false);
+  const [done, setDone] = useState(false);
 
-  const url = new URLSearchParams(params.toString());
-  url.set('ta-22-design', variant === 'A' ? 'B' : 'A');
+  function preview(accepted: boolean) {
+    setAccept(accepted);
+    setDone(false);
+    dialog.current?.showModal();
+  }
+
   return (
-    <ChatMessage role="assistant" header={<>
-      <strong>Agent · Review requested</strong>
-      <a href={'?' + url}>Preview only · Try {variant === 'A' ? 'feedback first' : 'quick actions'}</a>
-    </>}>
-      <section style={{ display: 'grid', gap: 10 }}>
-        {result ? (
-          <div>{result} <button className="btn btn-sm" onClick={() => {
-            setReject(false); setReason(''); setResult('');
-          }}>Reset</button></div>
-        ) : <>
-          <strong>{reject ? 'What needs changing?' : 'My changes are ready. Can you review them?'}</strong>
-          {(reject || variant === 'B') && (
-            <textarea className="form-textarea" rows={2} aria-label="Reason for rejection"
-              placeholder="Describe the changes you need…" value={reason}
-              onChange={event => setReason(event.target.value)} />
-          )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {!reject && <button className="btn btn-primary" onClick={() => setResult('Accepted · Completed')}>Accept & complete</button>}
-            {reject || variant === 'B' ?
-              <button className="btn" disabled={!reason.trim()} onClick={() => setResult('Ready for agent · ' + reason.trim())}>Send back to Ready</button> :
-              <button className="btn" onClick={() => setReject(true)}>Request changes…</button>}
-            {reject && <button className="btn" onClick={() => setReject(false)}>Cancel</button>}
+    <div className="review-actions">
+      <button type="button" className="btn btn-primary" onClick={() => preview(true)}>Accept…</button>
+      <button type="button" className="btn" onClick={() => preview(false)}>Send back…</button>
+      <dialog ref={dialog} className="review-confirm" aria-labelledby="review-title">
+        <small className="form-label">Preview only · No changes saved</small>
+        <h3 id="review-title">
+          {done ? (accept ? 'Completed' : 'Ready for agent') :
+            (accept ? 'Accept and complete this task?' : 'Send this task back to Ready for agent?')}
+        </h3>
+        {comment.trim() && <p>{comment}</p>}
+        {images > 0 && <p>{images} {images === 1 ? 'image' : 'images'} attached</p>}
+        {!done && !accept && !comment.trim() ? (
+          <>
+            <p>Enter a reason in the feedback box before sending this task back.</p>
+            <button type="button" className="btn btn-primary" onClick={() => {
+              dialog.current?.close();
+              document.getElementById('live-task-comment')?.focus();
+            }}>Add reason</button>
+          </>
+        ) : (
+          <div className="review-actions">
+            {!done && <button type="button" className="btn btn-primary" onClick={() => setDone(true)}>
+              {accept ? 'Accept & complete' : 'Send back'}
+            </button>}
+            <button type="button" className="btn" onClick={() => dialog.current?.close()}>
+              {done ? 'Close preview' : 'Cancel'}
+            </button>
           </div>
-        </>}
-      </section>
-    </ChatMessage>
+        )}
+      </dialog>
+    </div>
   );
 }
