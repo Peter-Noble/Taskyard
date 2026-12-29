@@ -3,6 +3,7 @@ import { QuestionPreview } from "./question-preview";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
+import { StatusShortcut } from './task-shortcuts';
 import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
 import { useSessionPerson } from '@/components/providers';
@@ -204,6 +205,7 @@ export function LiveTaskRail({
         <button
           type="button"
           className={`task-item${nested ? ' task-item-dependent' : ''}${task.status === 'completed' ? ' task-item-completed' : ''}`}
+          data-task-id={task.id}
           aria-selected={selectedTaskId === task.id}
           onClick={() => onSelectTask(task)}
         >
@@ -238,7 +240,7 @@ export function LiveTaskRail({
   }
 
   return (
-    <aside className="task-rail live-task-rail" aria-label="Tasks">
+    <aside className="task-rail live-task-rail" aria-label="Tasks" aria-keyshortcuts="Alt+J Alt+K">
       <div className="task-list-scroll">
         {!projectId ? (
           <p className="tasks-empty">Create a project first.</p>
@@ -272,7 +274,14 @@ export function LiveTaskRail({
   );
 }
 
+type TaskDraftProps = {
+  drafts: Map<string, { text: string; files: File[] }>;
+  focusComment: boolean;
+  onFocused: () => void;
+};
+
 export function LiveTaskDetail({
+  drafts, focusComment, onFocused,
   projectId,
   projects,
   taskId,
@@ -283,7 +292,7 @@ export function LiveTaskDetail({
   onChanged,
   onCreated,
   onCancelCreate,
-}: {
+}: TaskDraftProps & {
   projectId: string | null;
   projects: Project[];
   taskId: string | null;
@@ -314,7 +323,7 @@ export function LiveTaskDetail({
     );
   }
   return (
-    <TaskEditor
+    <TaskEditor drafts={drafts} focusComment={focusComment} onFocused={onFocused}
       key={taskId}
       taskId={taskId}
       refreshKey={refreshKey}
@@ -381,12 +390,17 @@ function CreateTaskForm({
 
   return (
     <div className="task-detail-pane">
-      <form className="task-editor" onSubmit={submit}>
+      <form className="task-editor" onSubmit={submit} onKeyDown={event => {
+        if (event.key !== "Enter" || !event.ctrlKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (!event.repeat && !saving && projectId) event.currentTarget.requestSubmit();
+      }}>
         <label className="form-field">
           <span className="form-label">Title</span>
-          <input className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <input autoFocus className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <TaskLabelCreateFields
+          usePills
           value={labels}
           onChange={setLabels}
           categorySuggestions={categorySuggestions}
@@ -696,12 +710,13 @@ function TaskDependencies({
 }
 
 function TaskEditor({
+  drafts, focusComment, onFocused,
   taskId,
   refreshKey,
   remoteUpdatedAt,
   onSelectTask,
   onChanged,
-}: {
+}: TaskDraftProps & {
   taskId: string;
   refreshKey: number;
   remoteUpdatedAt: string | null;
@@ -710,12 +725,25 @@ function TaskEditor({
 }) {
   const person = useSessionPerson();
   const [task, setTask] = useState<TaskDetail | null>(null);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [briefDraft, setBriefDraft] = useState('');
   const [briefEditing, setBriefEditing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(() => drafts.get(taskId)?.files ?? []);
   const picker = useRef<HTMLInputElement>(null);
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState(() => drafts.get(taskId)?.text ?? '');
+
+  useEffect(() => {
+    if (comment || files.length) drafts.set(taskId, { text: comment, files });
+    else drafts.delete(taskId);
+  }, [drafts, taskId, comment, files]);
+
+  useEffect(() => {
+    if (focusComment && task) {
+      document.getElementById('live-task-comment')?.focus();
+      onFocused();
+    }
+  }, [focusComment, task, onFocused]);
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -739,6 +767,7 @@ function TaskEditor({
     if (resetUi) {
       setBriefEditing(false);
       setDetailsOpen(false);
+      setTitleDraft(null);
       setBriefDraft(next.description);
       return;
     }
@@ -858,6 +887,7 @@ function TaskEditor({
         setError(await readError(res));
         return;
       }
+      drafts.delete(taskId);
       setFiles([]);
       setComment('');
       onChanged();
@@ -949,6 +979,14 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
+            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
+              try {
+                return await patchTask({ status });
+              } catch {
+                setError('Could not update task status.');
+                return false;
+              }
+            }} />
             <button
               type="button"
               className="task-view-details-toggle"
@@ -961,6 +999,8 @@ function TaskEditor({
             <select
               className={`badge ${badgeClass(task.status)} task-view-status-badge`}
               aria-label="Status"
+              aria-keyshortcuts="Alt+R"
+              title="Alt+R for Ready, hold to choose a status"
               value={task.status}
               onChange={(event) => void patchTask({ status: event.target.value })}
             >
@@ -974,6 +1014,20 @@ function TaskEditor({
         </div>
         {detailsOpen ? (
           <div className="task-view-details">
+            {titleDraft === null ? (
+              <button className="btn btn-sm" onClick={() => setTitleDraft(task.title)}>Rename task</button>
+            ) : (
+              <form className="task-view-detail-label-row" onSubmit={async (event) => {
+                event.preventDefault();
+                if (titleDraft.trim() && await patchTask({ title: titleDraft.trim() })) setTitleDraft(null);
+              }}>
+                <input autoFocus aria-label="Task title" className="form-input" value={titleDraft}
+                  onChange={event => setTitleDraft(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Escape') setTitleDraft(null); }} />
+                <button className="btn btn-primary btn-sm" disabled={!titleDraft.trim() || titleDraft.trim() === task.title}>Save</button>
+                <button type="button" className="btn btn-sm" onClick={() => setTitleDraft(null)}>Cancel</button>
+              </form>
+            )}
             <div className="task-view-detail-block">
               <div className="task-view-detail-label-row">
                 <span className="form-label">Brief</span>

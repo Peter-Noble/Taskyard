@@ -24,6 +24,37 @@ import {
 } from './tasks.js';
 
 describe('task board', () => {
+  it('compacts adjacent corrections without crossing actors, comments or an hour', () => {
+    const ctx = createTestDb();
+    try {
+      const project = createProject(ctx.db, { name: 'Taskyard' });
+      const task = createTask(ctx.db, { project_id: project.id, title: 'Review' });
+      const move = (from: string, to: string, seconds: number, actor = 'Peter') =>
+        ctx.db.insert(taskActivity).values({
+          taskId: task.id, actor, kind: 'status', timestamp: new Date(seconds * 1000),
+          payload: JSON.stringify({ from, to }),
+        }).run();
+      move('waiting', 'backlog', 1);
+      move('backlog', 'in_progress', 3601);
+      move('in_progress', 'review', 7202);
+      move('review', 'ready', 7203, 'Agent');
+      ctx.db.insert(taskActivity).values({
+        taskId: task.id, actor: 'Agent', kind: 'comment', timestamp: new Date(7204000),
+        payload: JSON.stringify({ text: 'Pause' }),
+      }).run();
+      move('ready', 'open', 7205, 'Agent');
+      expect(getTaskDetail(ctx.db, task.id)?.activity).toMatchObject([
+        { from: 'waiting', to: 'in_progress' },
+        { from: 'in_progress', to: 'review' },
+        { from: 'review', to: 'ready' },
+        { type: 'comment' },
+        { from: 'ready', to: 'open' },
+      ]);
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
   it('builds a short prefix and includes the CLI contract in thread prompts', () => {
     expect(taskPrefixFromName('Taskyard')).toBe('TA');
     expect(taskPrefixFromName('Invoice parser')).toBe('IP');
@@ -150,6 +181,8 @@ describe('task board', () => {
       const project = createProject(ctx.db, { name: 'Taskyard' });
       const task = createTask(ctx.db, { project_id: project.id, title: 'Clean up the task view', description: 'Old brief' });
       updateTask(ctx.db, task.id, { description: 'New brief' });
+      updateTask(ctx.db, task.id, { title: 'Task details', actor: 'Agent' });
+      updateTask(ctx.db, task.id, { title: ' Task details ' });
       const decision = addTaskDecision(ctx.db, task.id, { choice: 'Keep the header on one line' });
       expect(decision?.why).toBe('');
       const removed = removeTaskDecision(ctx.db, task.id, decision!.id);
@@ -158,12 +191,14 @@ describe('task board', () => {
       expect(detail?.activity.map((item) => (item.type === 'change' ? item.summary : item.type))).toEqual([
         'set the brief',
         'updated the brief',
+        'renamed the task',
         'added a decision',
         'removed a decision',
       ]);
       expect(detail?.activity.filter((item) => item.type === 'change').map((item) => item.detail)).toEqual([
         'Old brief',
         'New brief',
+        'Clean up the task view → Task details',
         'Keep the header on one line',
         'Keep the header on one line',
       ]);

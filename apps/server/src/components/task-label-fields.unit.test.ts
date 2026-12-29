@@ -21,6 +21,27 @@ function renderCreateFields(overrides: Partial<TaskLabelValues<TaskPriority | nu
 }
 
 describe('TaskLabelCreateFields', () => {
+  it('orders priorities from critical down to unset for arrow navigation', () => {
+    const html = renderCreateFields({ priority: null });
+    const options = Array.from(html.matchAll(/<option[^>]*>([^<]+)<\/option>/g), match => match[1]);
+    expect(options.slice(-5)).toEqual(['Critical', 'High', 'Medium', 'Low', 'No priority']);
+  });
+
+  it('labels the type and priority buttons separately on New task', () => {
+    const html = renderToStaticMarkup(createElement(TaskLabelCreateFields, {
+      value: { taskType: 'feature', priority: 'medium', category: '' },
+      onChange: () => {},
+      usePills: true,
+    }));
+    expect(html).toContain('aria-label="Type Feature"');
+    expect(html).toContain('aria-label="Priority Medium"');
+    for (const label of ['Type', 'Priority']) {
+      const id = html.match(new RegExp('for="([^"]+)">' + label + '</label>'))?.[1];
+      expect(id).toBeTruthy();
+      expect(html).toContain('<button id="' + id + '"');
+    }
+  });
+
   it('shows a coloured swatch for the selected priority', () => {
     const html = renderCreateFields({ priority: 'high' });
 
