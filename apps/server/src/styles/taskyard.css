@@ -4953,3 +4953,40 @@ span.ta35-label-pill {
   color: var(--surface);
   background: var(--fg);
 }
+
+.shortcut-reference {
+  margin-block: var(--space-5);
+  max-width: 48rem;
+}
+
+.shortcut-reference h2 {
+  font-size: 18px;
+  margin-bottom: var(--space-1);
+}
+
+.shortcut-reference h3 {
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.shortcut-reference dl,
+.shortcut-reference dd {
+  margin: 0;
+}
+
+.shortcut-reference dl > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  align-items: baseline;
+  border-top: 1px solid var(--border);
+  padding-block: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.shortcut-reference kbd {
+  display: inline-block;
+  font: 12px/1.5 var(--font-mono);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  padding-inline: 6px;
+}
