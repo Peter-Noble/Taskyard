@@ -4985,11 +4985,17 @@ span.ta35-label-pill {
 }
 
 .review-compose .chat-compose-input {
-  flex: 1 1 10rem;
+  flex: 999 1 10rem;
 }
 
 .review-compose > .review-actions {
-  margin-inline-start: auto;
+  flex: 1 1 max-content;
+  max-width: 100%;
+}
+
+.review-compose > .review-actions > button {
+  flex: 1 0 auto;
+  min-height: 38px;
 }
 
 .review-confirm {
@@ -5007,4 +5013,9 @@ span.ta35-label-pill {
 
 .review-confirm::backdrop {
   background: #0006;
+}
+
+.review-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
