@@ -3054,7 +3054,6 @@ html:has(body.launcher-page) {
 }
 
 .task-view-status-badge {
-  height: 24px;
   margin-left: 0;
   flex: 0 0 auto;
   cursor: pointer;
@@ -4803,7 +4802,6 @@ span.ta35-label-pill {
   }
 
   .task-view-status-badge {
-    min-height: 32px;
     text-transform: none;
   }
 
@@ -4830,11 +4828,8 @@ span.ta35-label-pill {
   }
 }
 
-/* TA-46 header prototype */
-.task-back { display: none; }
-.task-header-meta { display: contents; }
-
-[data-header-design="A"] {
+/* Keep actions beside task labels while the panel has room. */
+.task-view {
   .task-view-head {
     height: auto;
     max-height: none;
