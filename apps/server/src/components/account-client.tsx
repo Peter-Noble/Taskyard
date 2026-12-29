@@ -15,7 +15,7 @@ async function readError(res: Response): Promise<string> {
 
 type TerminalSession = { id: string; createdAt: Date | null; expiresAt: Date };
 
-export function AccountClient({ cliSessions }: { cliSessions: TerminalSession[] }) {
+export function AccountClient({ cliSessions, darkMode }: { cliSessions: TerminalSession[]; darkMode: boolean }) {
   const person = useSessionPerson();
   const [displayName, setDisplayName] = useState(person?.displayName ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -104,6 +104,13 @@ export function AccountClient({ cliSessions }: { cliSessions: TerminalSession[] 
     <AppShell>
       <div className="people-page">
         <h1>Account</h1>
+        <label>
+          <input type="checkbox" defaultChecked={darkMode} onChange={event => {
+            const theme = event.target.checked ? "dark" : "light";
+            document.documentElement.dataset.theme = theme;
+            document.cookie = `ty-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
+          }} /> Dark mode on this browser
+        </label>
         <p className="form-help">
           Signed in as {person?.displayName} ({person?.username}). The username does not change.
         </p>

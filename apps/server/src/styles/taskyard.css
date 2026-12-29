@@ -45,6 +45,32 @@
   --task-rail-w: 280px;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10151c;
+  --surface: #171e27;
+  --surface-elevated: #222c37;
+  --fg: #edf2f8;
+  --muted: #afbdcc;
+  --border: #3b4859;
+  --accent: #8fc3ff;
+  --success: #82dfa3;
+  --success-bg: #173526;
+  --warn: #ffd887;
+  --warn-bg: #392e18;
+  --danger: #ff9999;
+  --danger-bg: #412127;
+  --running: var(--accent);
+  --running-bg: #193454;
+  --waiting: var(--warn);
+  --waiting-bg: var(--warn-bg);
+  --term-thought: var(--accent);
+  --term-file: var(--success);
+  --term-cmd: var(--warn);
+  --term-error: var(--danger);
+  --term-bg: var(--bg);
+}
+
 *,
 *::before,
 *::after {
@@ -4013,14 +4039,14 @@ html:has(body.launcher-page) {
 }
 
 .ta35-filter-apply {
-  background: #fff;
-  color: #000;
+  background: var(--surface);
+  color: var(--fg);
 }
 
 .ta35-filter-apply--changed {
-  background: #000;
-  border-color: #000;
-  color: #fff;
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--surface);
 }
 
 .ta35-filter-strip {

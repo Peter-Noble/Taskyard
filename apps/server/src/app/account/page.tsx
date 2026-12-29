@@ -12,5 +12,5 @@ export default async function AccountPage() {
   const cliSessions = session && session.kind === 'web' && !session.mustChangePassword
     ? listCliSessions(db, session.person.id)
     : [];
-  return <AccountClient cliSessions={cliSessions} />;
+  return <AccountClient darkMode={(await cookies()).get("ty-theme")?.value === "dark"} cliSessions={cliSessions} />;
 }

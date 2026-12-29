@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const sandbox = shouldShowSandboxChrome();
 
   return (
-    <html lang="en" className={sandbox ? 'ty-sandbox' : undefined}>
+    <html lang="en" data-theme={jar.get("ty-theme")?.value === "dark" ? "dark" : "light"} className={sandbox ? 'ty-sandbox' : undefined}>
       <body>
         <Providers person={gate.kind === 'app' ? gate.person : null} collectionId={collectionId}>
           {gate.kind === 'app' ? children : <AuthGate gate={gate} />}
