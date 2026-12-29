@@ -114,7 +114,6 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
 
   function dashboardUrl(query: Record<string, string> = {}) {
     const next = new URLSearchParams(query);
-    if (params.get('ta-46-design') === 'A') next.set('ta-46-design', 'A');
     return next.size ? `/dashboard?${next}` : '/dashboard';
   }
 
@@ -269,7 +268,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             ) : requestedTaskId && !selectedTaskId ? (
               <p className="empty-state" role="status">{currentTask ? 'Task unavailable.' : 'Loading task…'}</p>
             ) : (
-              <div className="center-view task-detail-view" data-header-design={params.get("ta-46-design")}>
+              <div className="center-view task-detail-view">
                 <LiveTaskDetail
                   projectId={liveProjectId}
                   projects={visibleProjects}

@@ -4888,11 +4888,8 @@ span.ta35-label-pill {
   }
 }
 
-/* TA-46 header prototype */
-.task-back { display: none; }
-.task-header-meta { display: contents; }
-
-[data-header-design="A"] {
+/* Keep actions beside task labels while the panel has room. */
+.task-view {
   .task-view-head {
     height: auto;
     max-height: none;
