@@ -171,7 +171,14 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
                 className="form-select task-rail-project"
                 aria-label="Project"
                 value={liveProjectId ?? ''}
-                onChange={(event) => setLiveProjectId(event.target.value || null)}
+                onChange={(event) => {
+                  if (requestedTaskId) {
+                    showChat();
+                    setResolvedTask(null);
+                    setSelectedTaskUpdatedAt(null);
+                  }
+                  setLiveProjectId(event.target.value || null);
+                }}
               >
                 {visibleProjects.length === 0 ? <option value="">No projects</option> : null}
                 {visibleProjects.map((project) => (
