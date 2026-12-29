@@ -39,6 +39,7 @@ export function QuestionPreview() {
         {variant === 'C' && step === 0 ?
           <button className="btn btn-primary" disabled={!answers[0]?.trim()} onClick={() => setStep(1)}>Next</button> :
           <button className="btn btn-primary" disabled={answers.some(a => !a.trim())}
+            onClick={() => setSent(true)}>Send answers &amp; resume</button>}
       </div>
     </div>
   );
