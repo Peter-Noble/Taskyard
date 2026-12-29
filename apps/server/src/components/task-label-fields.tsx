@@ -150,6 +150,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   categorySuggestions = [],
   allowedTypes,
   showPriority = true,
+  usePills = false,
   children,
   showCategory = true,
   allowUnsetPriority = false,
@@ -159,6 +160,7 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   categorySuggestions?: string[];
   allowedTypes?: readonly TaskType[];
   showPriority?: boolean;
+  usePills?: boolean;
   children?: React.ReactNode;
   showCategory?: boolean;
   allowUnsetPriority?: boolean;
@@ -166,45 +168,55 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   const categoryId = useId();
   return (
     <div className="ta35-labels-row ta35-labels-a">
-      <label className="ta35-labels-field">
-        <span className="form-label">Type</span>
-        <span className="ta35-labels-select-wrap">
-          <TypeSwatch typeId={value.taskType} />
-          <select
-            className="form-select form-select-compact ta35-labels-control"
-            aria-label="Type"
-            value={value.taskType}
-            onChange={(event) => onChange({ ...value, taskType: event.target.value as TaskType })}
-          >
-            {TASK_TYPES.filter((t) => !allowedTypes || allowedTypes.includes(t.id)).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
-      {showPriority ? (
-        <label className="ta35-labels-field">
-          <span className="form-label">Priority</span>
-          <span className="ta35-labels-select-wrap">
-            <PrioritySwatch priority={value.priority} />
-            <select
-              className="form-select form-select-compact ta35-labels-control"
-              aria-label="Priority"
-              value={value.priority ?? ''}
-              onChange={(event) => onChange({ ...value, priority: (event.target.value || null) as Priority })}
-            >
-              {allowUnsetPriority ? <option value="">No priority</option> : null}
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
-      ) : null}
+      {usePills && showPriority ? (
+        <div className="ta35-labels-field">
+          <span className="form-label">Type and priority</span>
+          <TaskLabelPills value={value} onChange={onChange} allowedTypes={allowedTypes}
+            showCategory={false} allowUnsetPriority={allowUnsetPriority} />
+        </div>
+      ) : (
+        <>
+          <label className="ta35-labels-field">
+            <span className="form-label">Type</span>
+            <span className="ta35-labels-select-wrap">
+              <TypeSwatch typeId={value.taskType} />
+              <select
+                className="form-select form-select-compact ta35-labels-control"
+                aria-label="Type"
+                value={value.taskType}
+                onChange={(event) => onChange({ ...value, taskType: event.target.value as TaskType })}
+              >
+                {TASK_TYPES.filter((t) => !allowedTypes || allowedTypes.includes(t.id)).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+          {showPriority ? (
+            <label className="ta35-labels-field">
+              <span className="form-label">Priority</span>
+              <span className="ta35-labels-select-wrap">
+                <PrioritySwatch priority={value.priority} />
+                <select
+                  className="form-select form-select-compact ta35-labels-control"
+                  aria-label="Priority"
+                  value={value.priority ?? ''}
+                  onChange={(event) => onChange({ ...value, priority: (event.target.value || null) as Priority })}
+                >
+                  {allowUnsetPriority ? <option value="">No priority</option> : null}
+                  {TASK_PRIORITIES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+          ) : null}
+        </>
+      )}
       {showCategory ? (
         <label className="ta35-labels-field ta35-labels-field-grow">
           <span className="form-label">Category</span>

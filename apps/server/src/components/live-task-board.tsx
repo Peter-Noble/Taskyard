@@ -386,6 +386,7 @@ function CreateTaskForm({
           <input className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <TaskLabelCreateFields
+          usePills
           value={labels}
           onChange={setLabels}
           categorySuggestions={categorySuggestions}
