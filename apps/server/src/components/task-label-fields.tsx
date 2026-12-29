@@ -169,11 +169,8 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
   return (
     <div className="ta35-labels-row ta35-labels-a">
       {usePills && showPriority ? (
-        <div className="ta35-labels-field">
-          <span className="form-label">Type and priority</span>
-          <TaskLabelPills value={value} onChange={onChange} allowedTypes={allowedTypes}
-            showCategory={false} allowUnsetPriority={allowUnsetPriority} />
-        </div>
+        <TaskLabelPills value={value} onChange={onChange} allowedTypes={allowedTypes}
+          showFieldLabels showCategory={false} allowUnsetPriority={allowUnsetPriority} />
       ) : (
         <>
           <label className="ta35-labels-field">
@@ -241,6 +238,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
   disabled = false,
   allowedTypes,
   showCategory = true,
+  showFieldLabels = false,
   label = 'Task labels',
   allowUnsetPriority = false,
 }: {
@@ -250,9 +248,13 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
   disabled?: boolean;
   allowedTypes?: readonly TaskType[];
   showCategory?: boolean;
+  showFieldLabels?: boolean;
   label?: string;
   allowUnsetPriority?: boolean;
 }) {
+  const fieldId = useId();
+  const typeTrigger = useRef<HTMLButtonElement>(null);
+  const priorityTrigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<PillEditor>(null);
   const [categoryDraft, setCategoryDraft] = useState(value.category);
   const categoryDraftRef = useRef(categoryDraft);
@@ -290,6 +292,8 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         if (openRef.current === 'category') setCategoryDraft(valueRef.current.category);
+        if (openRef.current === 'type') typeTrigger.current?.focus();
+        if (openRef.current === 'priority') priorityTrigger.current?.focus();
         setOpen(null);
       }
     }
@@ -310,11 +314,16 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
     });
   }
 
+  function closeOnExit(event: React.FocusEvent<HTMLSpanElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+  }
+
   const Pill = onChange ? 'button' : 'span';
   function pillProps(editor: 'type' | 'priority') {
     if (!onChange) return {};
     return {
       type: 'button' as const,
+      ref: editor === 'type' ? typeTrigger : priorityTrigger,
       'aria-expanded': open === editor,
       'aria-haspopup': 'dialog' as const,
       disabled,
@@ -324,8 +333,12 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
 
   return (
     <div className="ta35-labels-pills" aria-label={label} ref={rootRef}>
-      <span className="ta35-label-pill-wrap">
+      <span onBlur={open === 'type' ? closeOnExit : undefined}
+        className={showFieldLabels ? 'ta35-label-pill-wrap ta35-labels-field' : 'ta35-label-pill-wrap'}>
+        {showFieldLabels && <label className="form-label" htmlFor={fieldId + '-type'}>Type</label>}
         <Pill
+          id={showFieldLabels ? fieldId + '-type' : undefined}
+          aria-label={showFieldLabels ? `Type ${type.label}` : undefined}
           {...pillProps('type')}
           className={`ta35-label-pill ta35-label-pill-type ${type.swatch}${open === 'type' ? ' is-open' : ''}`}
         >
@@ -342,6 +355,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
                   className={`ta35-label-popup-option${value.taskType === t.id ? ' is-selected' : ''}`}
                   onClick={() => {
                     void onChange({ ...value, taskType: t.id });
+                    typeTrigger.current?.focus();
                     setOpen(null);
                   }}
                 >
@@ -354,8 +368,12 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
         ) : null}
       </span>
 
-      <span className="ta35-label-pill-wrap">
+      <span onBlur={open === 'priority' ? closeOnExit : undefined}
+        className={showFieldLabels ? 'ta35-label-pill-wrap ta35-labels-field' : 'ta35-label-pill-wrap'}>
+        {showFieldLabels && <label className="form-label" htmlFor={fieldId + '-priority'}>Priority</label>}
         <Pill
+          id={showFieldLabels ? fieldId + '-priority' : undefined}
+          aria-label={showFieldLabels ? `Priority ${taskPriorityLabel(value.priority)}` : undefined}
           {...pillProps('priority')}
           className={`ta35-label-pill ta35-label-pill-priority ${priorityTone}${open === 'priority' ? ' is-open' : ''}`}
         >
@@ -371,6 +389,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
                   className={`ta35-label-popup-option${value.priority === null ? ' is-selected' : ''}`}
                   onClick={() => {
                     void onChange({ ...value, priority: null as Priority });
+                    priorityTrigger.current?.focus();
                     setOpen(null);
                   }}
                 >
@@ -385,6 +404,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
                   className={`ta35-label-popup-option${value.priority === p.id ? ' is-selected' : ''}`}
                   onClick={() => {
                     void onChange({ ...value, priority: p.id as Priority });
+                    priorityTrigger.current?.focus();
                     setOpen(null);
                   }}
                 >
