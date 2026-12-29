@@ -1,4 +1,5 @@
 'use client';
+import { QuestionPreview } from "./question-preview";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -1050,6 +1051,7 @@ function TaskEditor({
         ) : null}
         {error ? <p className="form-help task-view-error">{error}</p> : null}
       </header>
+      <QuestionPreview key={task.id} />
       <div className="task-view-feed task-view-sides">
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {
