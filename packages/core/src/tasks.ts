@@ -494,7 +494,7 @@ export function updateTask(
   if (req.title !== undefined) {
     const title = req.title.trim();
     if (!title) throw new TaskError('title is required');
-    values.title = title;
+    if (title !== existing.title) values.title = title;
   }
 
   if (req.description !== undefined) {
@@ -557,6 +557,7 @@ export function updateTask(
   }
 
   db.update(tasks).set(values).where(eq(tasks.id, existing.id)).run();
+  if (values.title) recordChange(db, existing.id, who, 'renamed the task', `${existing.title} → ${values.title}`);
   return getTaskById(db, existing.id);
 }
 

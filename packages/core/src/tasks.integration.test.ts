@@ -150,6 +150,8 @@ describe('task board', () => {
       const project = createProject(ctx.db, { name: 'Taskyard' });
       const task = createTask(ctx.db, { project_id: project.id, title: 'Clean up the task view', description: 'Old brief' });
       updateTask(ctx.db, task.id, { description: 'New brief' });
+      updateTask(ctx.db, task.id, { title: 'Task details', actor: 'Agent' });
+      updateTask(ctx.db, task.id, { title: ' Task details ' });
       const decision = addTaskDecision(ctx.db, task.id, { choice: 'Keep the header on one line' });
       expect(decision?.why).toBe('');
       const removed = removeTaskDecision(ctx.db, task.id, decision!.id);
@@ -158,12 +160,14 @@ describe('task board', () => {
       expect(detail?.activity.map((item) => (item.type === 'change' ? item.summary : item.type))).toEqual([
         'set the brief',
         'updated the brief',
+        'renamed the task',
         'added a decision',
         'removed a decision',
       ]);
       expect(detail?.activity.filter((item) => item.type === 'change').map((item) => item.detail)).toEqual([
         'Old brief',
         'New brief',
+        'Clean up the task view → Task details',
         'Keep the header on one line',
         'Keep the header on one line',
       ]);
