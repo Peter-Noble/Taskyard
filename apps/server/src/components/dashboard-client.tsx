@@ -117,7 +117,6 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
 
   function dashboardUrl(query: Record<string, string> = {}) {
     const next = new URLSearchParams(query);
-    if (params.get('ta-46-design') === 'A') next.set('ta-46-design', 'A');
     return next.size ? `/dashboard?${next}` : '/dashboard';
   }
 
@@ -176,7 +175,14 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
                 aria-keyshortcuts="Alt+P"
                 title="Switch project (Alt+P)"
                 value={liveProjectId ?? ''}
-                onChange={(event) => setLiveProjectId(event.target.value || null)}
+                onChange={(event) => {
+                  if (requestedTaskId) {
+                    showChat();
+                    setResolvedTask(null);
+                    setSelectedTaskUpdatedAt(null);
+                  }
+                  setLiveProjectId(event.target.value || null);
+                }}
               >
                 {visibleProjects.length === 0 ? <option value="">No projects</option> : null}
                 {visibleProjects.map((project) => (
@@ -269,7 +275,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             ) : requestedTaskId && !selectedTaskId ? (
               <p className="empty-state" role="status">{currentTask ? 'Task unavailable.' : 'Loading task…'}</p>
             ) : (
-              <div className="center-view task-detail-view" data-header-design={params.get("ta-46-design")}>
+              <div className="center-view task-detail-view">
                 <LiveTaskDetail
                   drafts={drafts}
                   focusComment={focusTask === selectedTaskId}
