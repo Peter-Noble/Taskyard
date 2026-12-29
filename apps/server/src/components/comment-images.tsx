@@ -5,7 +5,7 @@ import type { CommentImage } from '@taskyard/protocol';
 import './comment-images.css';
 
 export function CommentImages({ images }: { images: CommentImage[] }) {
-  const photos = images.map(({ id }, i) => ({
+  const photos = images.map(({ id, width, height }, i) => ({
     name: `Image ${i + 1} · ${width} × ${height}`,
     src: '/api/images/' + encodeURIComponent(id),
     thumbnail: '/api/images/' + encodeURIComponent(id) + '?thumbnail',
