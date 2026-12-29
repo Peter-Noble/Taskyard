@@ -1,4 +1,5 @@
 'use client';
+import { ReviewPreview } from "./review-preview";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -971,6 +972,7 @@ function TaskEditor({
             </select>
           </span>
         </div>
+        <ReviewPreview key={task.id} />
         {detailsOpen ? (
           <div className="task-view-details">
             <div className="task-view-detail-block">
