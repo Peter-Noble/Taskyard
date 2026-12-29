@@ -972,7 +972,6 @@ function TaskEditor({
             </select>
           </span>
         </div>
-        <ReviewPreview key={task.id} />
         {detailsOpen ? (
           <div className="task-view-details">
             <div className="task-view-detail-block">
@@ -1052,6 +1051,7 @@ function TaskEditor({
         ) : null}
         {error ? <p className="form-help task-view-error">{error}</p> : null}
       </header>
+      <ReviewPreview key={task.id} />
       <div className="task-view-feed task-view-sides">
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {

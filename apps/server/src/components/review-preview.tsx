@@ -27,7 +27,7 @@ export function ReviewPreview() {
     </div>
   );
   return (
-    <section style={{ padding: 14, borderLeft: '3px solid #36887b', background: '#36887b10', display: 'grid', gap: 12 }}>
+    <section style={{ flexShrink: 0, maxHeight: "50%", overflow: "auto", padding: 14, borderLeft: '3px solid #36887b', background: '#36887b10', display: 'grid', gap: 12 }}>
       <div>Preview only · {['Inline', 'Dialog', 'Feedback first'].map((name, i) =>
         <a key={name} className={'btn btn-sm ' + (variant === 'ABC'[i] ? 'btn-primary' : '')}
           href={(() => { const url = new URLSearchParams(params.toString()); url.set('ta-22-design', 'ABC'[i]); return '?' + url.toString(); })()}>{name}</a>)}</div>
