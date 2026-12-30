@@ -2151,6 +2151,7 @@ a:hover {
   line-height: 1.45;
 }
 
+.ta35-labels-field > button.ta35-label-pill:focus,
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {

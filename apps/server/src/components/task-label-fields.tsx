@@ -284,7 +284,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
 
   useEffect(() => {
     if (!open) return;
-    if (open === 'priority') {
+    if (open === 'priority' || open === 'type') {
       rootRef.current?.querySelector<HTMLButtonElement>('.ta35-label-popup-option.is-selected')?.focus();
     }
     function onPointerDown(event: MouseEvent) {
@@ -294,7 +294,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (open === 'priority' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      if ((open === 'priority' || open === 'type') && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         const options = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('.ta35-label-popup-option') ?? []);
         const index = options.findIndex(option => option === document.activeElement);
         if (index < 0) return;
@@ -329,6 +329,8 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null);
   }
 
+  const types = TASK_TYPES.filter(t => !allowedTypes || allowedTypes.includes(t.id));
+  const priorities = [...TASK_PRIORITIES].reverse();
   const Pill = onChange ? 'button' : 'span';
   function pillProps(editor: 'type' | 'priority') {
     if (!onChange) return {};
@@ -339,6 +341,21 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
       'aria-haspopup': 'dialog' as const,
       disabled,
       onClick: () => toggle(editor),
+      onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+        if (!showFieldLabels || open || event.altKey || event.ctrlKey || event.metaKey ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowUp' ? -1 : 1;
+        if (editor === 'type') {
+          const next = types[types.findIndex(t => t.id === value.taskType) + step];
+          if (next) void onChange({ ...value, taskType: next.id });
+        } else {
+          const choices: (TaskPriority | null)[] = priorities.map(p => p.id);
+          if (allowUnsetPriority) choices.push(null);
+          const next = choices[choices.indexOf(value.priority) + step];
+          if (next !== undefined) void onChange({ ...value, priority: next as Priority });
+        }
+      },
     };
   }
 
@@ -359,7 +376,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
         {onChange && open === 'type' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change type">
             <div className="ta35-label-popup-options">
-              {TASK_TYPES.filter((t) => !allowedTypes || allowedTypes.includes(t.id)).map((t) => (
+              {types.map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -394,7 +411,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
         {onChange && open === 'priority' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
             <div className="ta35-label-popup-options">
-              {[...TASK_PRIORITIES].reverse().map((p) => (
+              {priorities.map((p) => (
                 <button
                   key={p.id}
                   type="button"
