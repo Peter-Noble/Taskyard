@@ -51,15 +51,7 @@ function useProjectCategorySuggestions(projectId: string | null | undefined, ref
 }
 
 const STATUSES: TaskStatus[] = [
-  'backlog',
-  'open',
-  'ready',
-  'in_progress',
-  'review',
-  'merge',
-  'waiting',
-  'completed',
-  'cancelled',
+  'open', 'ready', 'in_progress', 'waiting', 'review', 'merge', 'completed', 'backlog', 'cancelled',
 ];
 
 function badgeClass(status: TaskStatus): string {
@@ -1015,14 +1007,6 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
-            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
-              try {
-                return await patchTask({ status });
-              } catch {
-                setError('Could not update task status.');
-                return false;
-              }
-            }} />
             <button
               type="button"
               className="task-view-details-toggle"
@@ -1032,20 +1016,14 @@ function TaskEditor({
             >
               <span>Details</span>
             </button>
-            <select
-              className={`badge ${badgeClass(task.status)} task-view-status-badge`}
-              aria-label="Status"
-              aria-keyshortcuts="Alt+R"
-              title="Alt+R for Ready, hold to choose a status"
-              value={task.status}
-              onChange={(event) => void patchTask({ status: event.target.value })}
-            >
-              {STATUSES.map((item) => (
-                <option key={item} value={item}>
-                  {TASK_STATUS_LABELS[item]}
-                </option>
-              ))}
-            </select>
+            <StatusShortcut badgeClass={badgeClass} statuses={STATUSES} status={task.status} save={async status => {
+              try {
+                return await patchTask({ status });
+              } catch {
+                setError('Could not update task status.');
+                return false;
+              }
+            }} />
           </span>
         </div>
         {detailsOpen ? (

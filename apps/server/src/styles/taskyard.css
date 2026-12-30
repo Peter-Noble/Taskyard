@@ -5031,8 +5031,7 @@ span.ta35-label-pill {
   cursor: not-allowed;
 }
 
-.task-project-picker,
-.task-status-options {
+.task-project-picker {
   padding: var(--space-3);
   color: var(--fg);
   background: var(--surface);
@@ -5053,20 +5052,25 @@ span.ta35-label-pill {
   top: 0;
 }
 
-.task-status-options {
-  position: absolute;
-  top: 100%;
-  right: var(--space-2);
-  z-index: 10;
+.task-status-menu .ta35-label-popup {
+  left: auto;
+  right: 0;
+  min-width: 11rem;
+  max-height: 60vh;
+  overflow: auto;
 }
 
-.task-status-options [role='option'] {
-  padding: var(--space-2);
+.task-status-menu .status-pill {
+  border-color: currentColor;
+  background: var(--surface);
+  white-space: nowrap;
 }
 
-.task-status-options [aria-selected='true'] {
-  color: var(--surface);
-  background: var(--fg);
+.task-status-menu .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .shortcut-reference {

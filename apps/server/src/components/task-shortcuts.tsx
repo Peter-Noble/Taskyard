@@ -84,7 +84,8 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
   );
 }
 
-export function StatusShortcut({ statuses, status, save }: {
+export function StatusShortcut({ statuses, status, save, badgeClass }: {
+  badgeClass: (value: TaskStatus) => string;
   statuses: TaskStatus[];
   status: TaskStatus;
   save: (next: TaskStatus) => Promise<boolean>;
@@ -105,57 +106,99 @@ export function StatusShortcut({ statuses, status, save }: {
     }
   }
 
-  useEffect(() => {
+  const menu = useRef<HTMLSpanElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
+
+  function open(value: TaskStatus) {
+    previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setHighlight(value);
+  }
+
+  function close() {
     setHighlight(null);
+    previous.current?.focus();
+  }
+
+  useEffect(() => {
+    if (highlight) menu.current?.querySelector<HTMLButtonElement>('.is-selected')?.focus();
+  }, [highlight]);
+
+  useEffect(() => {
     let timer: number | undefined;
-    let selected = statuses.indexOf('ready');
     function cancel() {
       window.clearTimeout(timer);
       timer = undefined;
-      setHighlight(null);
     }
     function down(event: KeyboardEvent) {
-      if (timer !== undefined) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          cancel();
-        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-          event.preventDefault();
-          selected = Math.max(0, Math.min(statuses.length - 1, selected + (event.key === 'ArrowUp' ? -1 : 1)));
-          setHighlight(statuses[selected]!);
-        } else if (event.code !== 'KeyR') cancel();
+      if (timer !== undefined && event.key === 'Escape') {
+        event.preventDefault();
+        cancel();
         return;
       }
       if (!shortcut(event) || event.code !== 'KeyR') return;
       event.preventDefault();
-      if (event.repeat || pending.current) return;
-      selected = statuses.indexOf('ready');
-      timer = window.setTimeout(() => setHighlight(statuses[selected]!), 300);
+      if (event.repeat || pending.current || highlight) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        open('ready');
+      }, 300);
     }
     function up(event: KeyboardEvent) {
       if (timer === undefined || event.code !== 'KeyR') return;
       cancel();
-      void commit(statuses[selected]!, status);
+      void commit('ready', status);
     }
     document.addEventListener('keydown', down);
     document.addEventListener('keyup', up);
     window.addEventListener('blur', cancel);
     return () => {
-      window.clearTimeout(timer);
+      cancel();
       document.removeEventListener('keydown', down);
       document.removeEventListener('keyup', up);
       window.removeEventListener('blur', cancel);
     };
-  }, [status, statuses]);
+  }, [status, highlight]);
 
   return <>
-    {highlight && <div className="task-status-options" role="listbox" aria-label="Release R to apply">
-      <small>Release R to apply · Esc to cancel</small>
-      {statuses.map(item => <div role="option" aria-selected={highlight === item} key={item}>
-        {TASK_STATUS_LABELS[item]}
-      </div>)}
-    </div>}
     {undo && status === undo.after && <button type="button" className="btn btn-sm"
       onClick={() => void commit(undo.before)}>Undo status</button>}
+    <span className="ta35-label-pill-wrap task-status-menu" ref={menu}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHighlight(null);
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && highlight) {
+          event.preventDefault();
+          close();
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          if (!highlight) return open(status);
+          const index = statuses.indexOf(highlight) + (event.key === 'ArrowUp' ? -1 : 1);
+          setHighlight(statuses[index] ?? highlight);
+        }
+      }}>
+      <button type="button" className={`ta35-label-pill status-pill ${badgeClass(status)}`}
+        aria-label={`Status: ${TASK_STATUS_LABELS[status]}`} aria-expanded={!!highlight}
+        aria-haspopup="dialog" aria-keyshortcuts="Alt+R" title="Alt+R for Ready, hold to choose a status"
+        onClick={event => {
+          event.currentTarget.focus();
+          if (highlight) setHighlight(null);
+          else open(status);
+        }}>
+        <span className="status-dot" />{TASK_STATUS_LABELS[status]}
+      </button>
+      {highlight && <div className="ta35-label-popup" role="dialog" aria-label="Change status">
+        <div className="ta35-label-popup-options">
+          {statuses.map(item => <button type="button" key={item} tabIndex={highlight === item ? 0 : -1}
+            className={`ta35-label-popup-option${highlight === item ? ' is-selected' : ''}`}
+            onClick={() => {
+              close();
+              void commit(item, status);
+            }}>
+            <span className={`status-dot ${badgeClass(item)}`} />{TASK_STATUS_LABELS[item]}
+          </button>)}
+        </div>
+      </div>}
+    </span>
   </>;
 }
