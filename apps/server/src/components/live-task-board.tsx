@@ -764,13 +764,19 @@ function TaskEditor({
 
   useEffect(() => {
     function focusOnEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+      if (event.key !== 'Escape' || event.isComposing ||
           event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-          document.querySelector('dialog[open], [aria-modal="true"], [aria-expanded="true"][aria-haspopup]')) return;
-      document.getElementById('live-task-comment')?.focus();
+          document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      const input = document.getElementById('live-task-comment');
+      if (!input) return;
+      const fromList = event.target instanceof Element && event.target.closest('.live-task-rail');
+      // Observe Escape before list controls handle it, then let local dismissals finish.
+      requestAnimationFrame(() => {
+        if (fromList || !event.defaultPrevented) input.focus();
+      });
     }
-    window.addEventListener('keydown', focusOnEscape);
-    return () => window.removeEventListener('keydown', focusOnEscape);
+    window.addEventListener('keydown', focusOnEscape, true);
+    return () => window.removeEventListener('keydown', focusOnEscape, true);
   }, []);
   const briefEditingRef = useRef(false);
   const activeTaskIdRef = useRef(taskId);
