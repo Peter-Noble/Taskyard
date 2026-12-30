@@ -753,6 +753,25 @@ function TaskEditor({
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const commentSubmittingRef = useRef(false);
+  const restoreCommentFocus = useRef(false);
+  useEffect(() => {
+    if (commentBusy || !restoreCommentFocus.current) return;
+    restoreCommentFocus.current = false;
+    if (document.activeElement === document.body) {
+      document.getElementById('live-task-comment')?.focus();
+    }
+  }, [commentBusy]);
+
+  useEffect(() => {
+    function focusOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          document.querySelector('dialog[open], [aria-modal="true"], [aria-expanded="true"][aria-haspopup]')) return;
+      document.getElementById('live-task-comment')?.focus();
+    }
+    window.addEventListener('keydown', focusOnEscape);
+    return () => window.removeEventListener('keydown', focusOnEscape);
+  }, []);
   const briefEditingRef = useRef(false);
   const activeTaskIdRef = useRef(taskId);
   const remoteUpdatedAtRef = useRef(remoteUpdatedAt);
@@ -897,6 +916,7 @@ function TaskEditor({
         setError(await readError(res));
         return;
       }
+      restoreCommentFocus.current = true;
       drafts.delete(taskId);
       setFiles([]);
       setComment('');
