@@ -49,3 +49,17 @@
   margin-bottom: 8px;
 }
 .preview-footer { max-height: 40%; overflow-y: auto; }
+
+.question-results { margin: 10px 0 0; }
+.question-results > div {
+  border-top: 1px solid var(--border);
+  padding-block: 8px;
+}
+.question-results dt { color: var(--muted); }
+.question-results dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.question-results em { color: var(--muted); font-weight: 400; }

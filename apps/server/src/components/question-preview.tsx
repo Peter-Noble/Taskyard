@@ -69,6 +69,19 @@ function QuestionCard({ request, result, submit }: {
             {later ? 'Resume questions' : 'Answer later'}
           </button>}
       </div>
+      {result && (
+        <dl className="question-results">
+          {questions.map((q, i) => {
+            const answer = result[i]!;
+            return (
+              <div key={q.label}>
+                <dt>{q.prompt}</dt>
+                <dd>{answer.skipped ? <em>Skipped</em> : answer.text}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
       {later && <p>Saved in this preview · {questions.length - count} remaining</p>}
       {!later && !result && (
         <form className="question-preview"
@@ -204,7 +217,12 @@ export function useQuestionPreview() {
     !entries.some(entry => 'replyTo' in entry && entry.replyTo.id === request.id));
 
   useLayoutEffect(() => {
-    if (entries.length > 1) end.current?.scrollIntoView({ block: 'nearest' });
+    const latest = entries.at(-1);
+    if (latest && 'replyTo' in latest) {
+      document.getElementById('question-set-' + latest.replyTo.id)?.scrollIntoView({ block: 'nearest' });
+    } else if (entries.length > 1) {
+      end.current?.scrollIntoView({ block: 'nearest' });
+    }
   }, [entries]);
 
   function add(agent: string) {
