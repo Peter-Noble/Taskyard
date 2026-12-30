@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { commentForm, cachedImage } from './comment-images.js';
 import type {
   AddTaskCommentRequest,
@@ -218,6 +219,9 @@ function formatPretty(data: unknown): string {
         if (item.type === 'comment') {
           lines.push(`  [${item.created_at}] ${item.actor}: ${item.text}`);
           for (const image of item.images ?? []) lines.push(`    taskyard image get ${image.id}`);
+        } else if (item.type === 'question_set') {
+          lines.push(`  [${item.created_at}] ${item.actor}: #${item.request_id} ${item.title}`);
+          for (const [i, q] of item.questions.entries()) lines.push(`    ${q.title} — ${item.answers?.[i]?.text ?? 'Open'}`);
         } else if (item.type === 'status_change') {
           lines.push(`  [${item.created_at}] ${item.actor}: ${item.from} → ${item.to}`);
         } else {
@@ -267,6 +271,7 @@ function formatPretty(data: unknown): string {
 
   if ('activity' in data) {
     const { activity } = data as AddCommentResponse;
+    if (activity.type === 'question_set') return JSON.stringify(activity, null, 2);
     if (activity.type === 'comment') {
       return [`[${activity.created_at}] ${activity.actor}: ${activity.text}`, ...(activity.images ?? []).map(image => `taskyard image get ${image.id}`)].join('\n');
     }
@@ -279,8 +284,21 @@ function formatPretty(data: unknown): string {
   return JSON.stringify(data, null, 2);
 }
 
-export async function cmdGet(id: string | undefined, pretty: boolean): Promise<void> {
+export async function cmdAsk(id: string, path: string): Promise<void> {
+  const input = JSON.parse(readFileSync(path, 'utf8'));
+  const data = await apiFetch<AddCommentResponse>(`/api/tasks/${encodeURIComponent(id)}/questions`, {
+    method: 'POST',
+    body: JSON.stringify({ title: input?.title, questions: input?.questions, thread_id: process.env.TASKYARD_THREAD_ID }),
+  });
+  writeOutput(data, false);
+}
+
+export async function cmdGet(id: string | undefined, pretty: boolean, requestId?: string): Promise<void> {
   const taskId = id ?? requireEnv('TASKYARD_TASK_ID');
+  if (requestId) {
+    const path = `/api/tasks/${encodeURIComponent(taskId)}/questions?request_id=${encodeURIComponent(requestId)}`;
+    return writeOutput(await apiFetch<AddCommentResponse>(path), pretty);
+  }
   const data = await apiFetch<GetTaskResponse>(`/api/tasks/${encodeURIComponent(taskId)}`);
   writeOutput(data, pretty);
 }

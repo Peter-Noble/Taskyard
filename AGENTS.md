@@ -1,6 +1,6 @@
 <!-- taskyard:start -->
-<!-- taskyard:contract dbadf7bb21c1 -->
-<!-- taskyard:contract-revision 5 -->
+<!-- taskyard:contract 714c64dbd98d -->
+<!-- taskyard:contract-revision 6 -->
 ## Taskyard
 
 A short id in the user's message, such as `TA-14`, is a task in this project. Run `taskyard task get <id>` and use that JSON as the spec before any other lookup. Then `taskyard task claim <id>` before editing code. Use `show-thread` when the user means the task already bound to this thread, and `task next` when they ask for the next task.
@@ -18,6 +18,8 @@ Persist progress with the `taskyard task` CLI. It prints JSON on stdout. The pro
 - `taskyard search <query> [--all-projects] [--type task|idea|all] [--collection <name-or-id>]` — full-text search; JSON by default
 - `taskyard task next` — oldest ready or merge, unblocked, unclaimed task; merge tasks go first
 - `taskyard task get <id>` — task, children, dependencies, decisions, and activity
+- `taskyard task ask <id> --json-file <path>` — ask structured questions, for example `{"title":"Defaults","questions":[{"id":"view","title":"First view?","options":["Tasks","Threads"]}]}`. Each question also allows custom text or an explicit skip.
+- `taskyard task get <id> --request <request_id>` — look up a question set and its answers. Match replies by request_id and question_id. Check open_questions on the task for pending requests. Asking and answering leave task status unchanged.
 - `taskyard task claim <id>` — take a ready or merge task; fails if someone else holds it or it is blocked
 - `taskyard task status <id> <status>` — backlog, open, ready, in_progress, review, merge, waiting, completed, cancelled
 - `taskyard task status <id> waiting --reason "..."` — park it for a person or an external blocker

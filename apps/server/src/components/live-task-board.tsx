@@ -4,6 +4,7 @@ import { ReviewPreview } from './review-preview';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
+import { QuestionCard, type QuestionDrafts } from './question-card';
 import { StatusShortcut } from './task-shortcuts';
 import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
@@ -276,13 +277,14 @@ export function LiveTaskRail({
 }
 
 type TaskDraftProps = {
+  questionDrafts: QuestionDrafts;
   drafts: Map<string, { text: string; files: File[] }>;
   focusComment: boolean;
   onFocused: () => void;
 };
 
 export function LiveTaskDetail({
-  drafts, focusComment, onFocused,
+  drafts, questionDrafts, focusComment, onFocused,
   projectId,
   projects,
   taskId,
@@ -324,7 +326,7 @@ export function LiveTaskDetail({
     );
   }
   return (
-    <TaskEditor drafts={drafts} focusComment={focusComment} onFocused={onFocused}
+    <TaskEditor questionDrafts={questionDrafts} drafts={drafts} focusComment={focusComment} onFocused={onFocused}
       key={taskId}
       taskId={taskId}
       refreshKey={refreshKey}
@@ -711,7 +713,7 @@ function TaskDependencies({
 }
 
 function TaskEditor({
-  drafts, focusComment, onFocused,
+  drafts, questionDrafts, focusComment, onFocused,
   taskId,
   refreshKey,
   remoteUpdatedAt,
@@ -1112,7 +1114,17 @@ function TaskEditor({
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {
             const timestamp = <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>;
+            if (item.type === 'question_set') {
+              return <div className="question-anchor" key={'request-' + item.request_id} id={'question-set-' + item.request_id}>
+                <QuestionCard drafts={questionDrafts} taskId={task.id} request={item}
+                  refresh={() => loadTaskRef.current(++requestSeq.current, false)} />
+              </div>;
+            }
             if (item.type === 'comment') {
+              const request = item.request_id && task.activity.find(entry =>
+                entry.type === 'question_set' && entry.request_id === item.request_id);
+              const prompt = request && request.type === 'question_set'
+                ? request.questions.find(q => q.id === item.question_id)?.title : null;
               return (
                 <ChatMessage
                   key={`${item.created_at}-${index}`}
@@ -1120,6 +1132,7 @@ function TaskEditor({
                   images={item.images?.length ? <CommentImages images={item.images} /> : null}
                   header={<>{displayActor(item.actor)} · {timestamp}</>}
                 >
+                  {prompt && <div><strong>#{item.request_id} · {prompt}</strong></div>}
                   {item.text && <MarkdownMessage text={item.text} />}
                 </ChatMessage>
               );
@@ -1155,6 +1168,16 @@ function TaskEditor({
           })}
         </div>
         <footer className="task-compose-footer" data-review={reviewPreview || undefined}>
+          {!!task.open_questions?.length && <div className="open-questions">
+            Open questions
+            {task.open_questions.map(request => (
+              <button key={request.request_id} type="button" className="btn btn-sm" title={request.title} onClick={() => {
+                const card = document.getElementById('question-set-' + request.request_id);
+                card?.scrollIntoView({ block: 'nearest' });
+                card?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+              }}>{displayActor(request.actor)} #{request.request_id}</button>
+            ))}
+          </div>}
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
             onChange={event => {
               if (event.target.files) attach(event.target.files);

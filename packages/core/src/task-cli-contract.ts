@@ -1,5 +1,5 @@
 // Bump this whenever the contract text changes. Keep the revision check in agents-file.unit.test.ts current.
-export const TASK_CLI_CONTRACT_REVISION = 5;
+export const TASK_CLI_CONTRACT_REVISION = 6;
 
 export const TASK_CLI_CONTRACT = `## Taskyard
 
@@ -18,6 +18,8 @@ Persist progress with the \`taskyard task\` CLI. It prints JSON on stdout. The p
 - \`taskyard search <query> [--all-projects] [--type task|idea|all] [--collection <name-or-id>]\` — full-text search; JSON by default
 - \`taskyard task next\` — oldest ready or merge, unblocked, unclaimed task; merge tasks go first
 - \`taskyard task get <id>\` — task, children, dependencies, decisions, and activity
+- \`taskyard task ask <id> --json-file <path>\` — ask structured questions, for example \`{"title":"Defaults","questions":[{"id":"view","title":"First view?","options":["Tasks","Threads"]}]}\`. Each question also allows custom text or an explicit skip.
+- \`taskyard task get <id> --request <request_id>\` — look up a question set and its answers. Match replies by request_id and question_id. Check open_questions on the task for pending requests. Asking and answering leave task status unchanged.
 - \`taskyard task claim <id>\` — take a ready or merge task; fails if someone else holds it or it is blocked
 - \`taskyard task status <id> <status>\` — backlog, open, ready, in_progress, review, merge, waiting, completed, cancelled
 - \`taskyard task status <id> waiting --reason "..."\` — park it for a person or an external blocker

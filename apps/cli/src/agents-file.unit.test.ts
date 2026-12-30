@@ -24,7 +24,7 @@ const BLOCK = `${TASKYARD_AGENTS_START}\n## Taskyard\nUse the CLI.\n${TASKYARD_A
 describe('AGENTS.md taskyard block', () => {
   it('matches the published revision history', () => {
     // Append the new hash when increasing the contract revision. Published hashes stay fixed.
-    const publishedHashes = ['02f0bf0188e3', 'fef41b5b2df5', 'a1004cd1beb6', '404472757cba', 'dbadf7bb21c1'];
+    const publishedHashes = ['02f0bf0188e3', 'fef41b5b2df5', 'a1004cd1beb6', '404472757cba', 'dbadf7bb21c1', '714c64dbd98d'];
     expect(TASK_CLI_CONTRACT_REVISION).toBe(publishedHashes.length);
     expect(agentsContractHash()).toBe(publishedHashes.at(-1));
   });

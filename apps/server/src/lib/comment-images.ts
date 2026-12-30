@@ -28,7 +28,7 @@ async function prepare(file: File): Promise<PreparedImage> {
   }
 }
 
-export async function readImageComment(req: Request) {
+async function boundedForm(req: Request) {
   const limit = MAX_COMMENT_IMAGES * MAX_IMAGE_BYTES + 128 * 1024;
   if (!req.body || Number(req.headers.get('content-length')) > limit) throw new TaskError('Upload too large');
   let size = 0;
@@ -39,9 +39,34 @@ export async function readImageComment(req: Request) {
       controller.enqueue(chunk);
     },
   }));
-  const form = await new Response(bounded, { headers: req.headers }).formData().catch(() => {
+  return new Response(bounded, { headers: req.headers }).formData().catch(() => {
     throw new TaskError('Invalid or oversized image upload');
   });
+}
+
+export async function readAnswerForm(req: Request) {
+  const form = await boundedForm(req);
+  let answers: unknown;
+  try {
+    answers = JSON.parse(String(form.get('answers')));
+  } catch {
+    throw new TaskError('Invalid answers');
+  }
+  if (!Array.isArray(answers) || !answers.length || answers.length > 9) throw new TaskError('Invalid answers');
+  const uploads: PreparedImage[][] = answers.map(() => []);
+  for (const [key, file] of form) {
+    if (key === 'answers' && typeof file === 'string') continue;
+    const group = /^image[0-8]$/.test(key) && uploads[Number(key.slice(-1))];
+    if (!group || typeof file === 'string' || group.length >= MAX_COMMENT_IMAGES) {
+      throw new TaskError('Attach up to six images per answer');
+    }
+    group.push(await prepare(file));
+  }
+  return { answers, uploads };
+}
+
+export async function readImageComment(req: Request) {
+  const form = await boundedForm(req);
   const files = form.getAll('image');
   if (!files.length || files.length > MAX_COMMENT_IMAGES) throw new TaskError('Attach one to six images.');
   const images: PreparedImage[] = [];

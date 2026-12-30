@@ -291,3 +291,24 @@ describe('task images', () => {
     }
   });
 });
+
+it('asks from a JSON file and fetches the same request by ID', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ty-questions-'));
+  const file = path.join(root, 'questions.json');
+  const data = { title: 'Defaults', questions: [{ id: 'view', title: 'First view?', options: [] }] };
+  fs.writeFileSync(file, JSON.stringify(data));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ activity: { type: 'question_set', request_id: '42' }, decisions: [] }));
+  vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  vi.stubEnv('TASKYARD_THREAD_ID', 'thread-1');
+  try {
+    await run('ask', 'EX-1', '--json-file', file);
+    await run('get', 'EX-1', '--request', '42');
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/tasks/EX-1/questions'),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ ...data, thread_id: 'thread-1' }) }));
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/tasks/EX-1/questions?request_id=42'), expect.anything());
+  } finally {
+    vi.unstubAllEnvs();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
