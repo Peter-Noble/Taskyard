@@ -1,9 +1,8 @@
 'use client';
-import { useSearchParams } from 'next/navigation';
-import { useQuestionPreview } from './question-preview';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
+import { QuestionCard } from './question-card';
 import { StatusShortcut } from './task-shortcuts';
 import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
@@ -745,9 +744,6 @@ function TaskEditor({
       onFocused();
     }
   }, [focusComment, task, onFocused]);
-  const questionDesign = useSearchParams().get('ta-80-design') ?? '';
-  const questionMode = questionDesign === 'A';
-  const questionPreview = useQuestionPreview();
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -1113,7 +1109,17 @@ function TaskEditor({
         <div className="chat-scroll" ref={scrollRef}>
           {task.activity.map((item, index) => {
             const timestamp = <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>;
+            if (item.type === 'question_set') {
+              return <div className="question-anchor" key={'request-' + item.request_id} id={'question-set-' + item.request_id}>
+                <QuestionCard taskId={task.id} request={item}
+                  refresh={() => loadTaskRef.current(++requestSeq.current, false)} />
+              </div>;
+            }
             if (item.type === 'comment') {
+              const request = item.request_id && task.activity.find(entry =>
+                entry.type === 'question_set' && entry.request_id === item.request_id);
+              const prompt = request && request.type === 'question_set'
+                ? request.questions.find(q => q.id === item.question_id)?.title : null;
               return (
                 <ChatMessage
                   key={`${item.created_at}-${index}`}
@@ -1121,6 +1127,7 @@ function TaskEditor({
                   images={item.images?.length ? <CommentImages images={item.images} /> : null}
                   header={<>{displayActor(item.actor)} · {timestamp}</>}
                 >
+                  {prompt && <div><strong>#{item.request_id} · {prompt}</strong></div>}
                   {item.text && <MarkdownMessage text={item.text} />}
                 </ChatMessage>
               );
@@ -1154,9 +1161,18 @@ function TaskEditor({
               </ChatMessage>
             );
           })}
-          {questionMode && questionPreview.history}
         </div>
-        {questionMode ? questionPreview.footer : <footer className="task-compose-footer">
+        <footer className="task-compose-footer">
+          {!!task.open_questions?.length && <div className="open-questions">
+            Open questions
+            {task.open_questions.map(request => (
+              <button key={request.request_id} type="button" className="btn btn-sm" title={request.title} onClick={() => {
+                const card = document.getElementById('question-set-' + request.request_id);
+                card?.scrollIntoView({ block: 'nearest' });
+                card?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+              }}>{displayActor(request.actor)} #{request.request_id}</button>
+            ))}
+          </div>}
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
             onChange={event => {
               if (event.target.files) attach(event.target.files);
@@ -1169,20 +1185,20 @@ function TaskEditor({
                 remove={() => setFiles(files.filter((_, index) => i !== index))} />
             ))}
           </div>}
-            <ChatCommentComposer
-              attachments={{
-                add: attach,
-                count: files.length,
-                button: <button className="btn btn-ghost" type="button" disabled={commentBusy}
-                  onClick={() => picker.current?.click()}>+ Images</button>,
-              }}
-              id="live-task-comment"
-              value={comment}
-              onChange={setComment}
-              onSubmit={sendComment}
-              busy={commentBusy}
-            />
-        </footer>}
+          <ChatCommentComposer
+            attachments={{
+              add: attach,
+              count: files.length,
+              button: <button className="btn btn-ghost" type="button" disabled={commentBusy}
+                onClick={() => picker.current?.click()}>+ Images</button>,
+            }}
+            id="live-task-comment"
+            value={comment}
+            onChange={setComment}
+            onSubmit={sendComment}
+            busy={commentBusy}
+          />
+        </footer>
       </div>
     </div>
   );

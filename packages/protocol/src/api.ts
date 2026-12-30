@@ -148,9 +148,36 @@ export type CommentImage = {
   bytes: number;
 };
 
+export type TaskQuestion = { id: string; label: string; title: string; options: string[] };
+
+export type TaskAnswer = {
+  request_id: string;
+  question_id: string;
+  outcome: 'answered' | 'skipped';
+  text: string;
+  actor: string;
+  created_at: string;
+  images?: CommentImage[];
+};
+
+export type QuestionSet = {
+  type: 'question_set';
+  request_id: string;
+  thread_id?: string;
+  actor: string;
+  created_at: string;
+  title: string;
+  questions: TaskQuestion[];
+  answers?: TaskAnswer[];
+};
+
 export type TaskActivity =
+  | QuestionSet
   | {
       type: 'comment';
+      request_id?: string;
+      question_id?: string;
+      outcome?: TaskAnswer['outcome'];
       images?: CommentImage[];
       actor: string;
       text: string;
@@ -180,6 +207,7 @@ export type TaskChildSummary = {
 
 export type TaskDetail = Task & {
   activity: TaskActivity[];
+  open_questions?: QuestionSet[];
   children: TaskChildSummary[];
   blocked_by: TaskLink[];
   blocks: TaskLink[];

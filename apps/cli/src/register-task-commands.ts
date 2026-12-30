@@ -1,6 +1,7 @@
 import { TASK_PRIORITIES, TASK_TYPES } from '@taskyard/protocol';
 import { Option, type Command } from 'commander';
 import {
+  cmdAsk,
   cmdClaim,
   cmdComment,
   cmdImageGet,
@@ -40,12 +41,22 @@ export function registerTaskCommands(program: Command): void {
     .description('Task board CRUD against the Taskyard REST API (agent-facing)');
 
   task
+    .command('ask')
+    .description('Post questions with no default answers. Use task get --request <id> to retrieve answers.')
+    .argument('<id>', 'Task id')
+    .requiredOption('--json-file <path>', '{"title":"Defaults","questions":[{"id":"view","title":"Start where?","options":["Tasks","Threads"]}]}')
+    .action(async (id: string, opts: { jsonFile: string }) => {
+      await runTaskCommand(() => cmdAsk(id, opts.jsonFile));
+    });
+
+  task
     .command('get')
+    .option('--request <id>', 'Retrieve one question set including older replies')
     .description('Get a task by id (default: $TASKYARD_TASK_ID)')
     .argument('[id]', 'Task id')
     .option('--pretty', 'Human-readable output instead of JSON')
-    .action(async (id: string | undefined, opts: { pretty?: boolean }) => {
-      await runTaskCommand(() => cmdGet(id, Boolean(opts.pretty)));
+    .action(async (id: string | undefined, opts: { pretty?: boolean; request?: string }) => {
+      await runTaskCommand(() => cmdGet(id, Boolean(opts.pretty), opts.request));
     });
 
   task
