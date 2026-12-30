@@ -302,6 +302,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
         options[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
       }
       if (event.key === 'Escape') {
+        event.preventDefault();
         if (openRef.current === 'category') setCategoryDraft(valueRef.current.category);
         if (openRef.current === 'type') typeTrigger.current?.focus();
         if (openRef.current === 'priority') priorityTrigger.current?.focus();
