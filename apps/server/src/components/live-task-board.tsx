@@ -886,10 +886,11 @@ function TaskEditor({
       const endpoint = status ? 'review?status=' + status : 'comments';
       const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/${endpoint}`, {
         method: 'POST',
-        ...(files.length ? { body: form } : {
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: comment }),
-        }),
+        headers: {
+          ...(!files.length && { 'Content-Type': 'application/json' }),
+          ...(status && { 'X-Review-Version': String(task?.review_version) }),
+        },
+        body: files.length ? form : JSON.stringify({ text: comment }),
       });
       if (!res.ok) {
         setError(await readError(res));
@@ -1195,7 +1196,7 @@ function TaskEditor({
           </div>}
           <ChatCommentComposer
             actions={reviewing ? (
-              <ReviewActions key={task.id} comment={comment} images={files.length} busy={commentBusy} submit={postComment} />
+              <ReviewActions key={task.review_version} comment={comment} images={files.length} busy={commentBusy} submit={postComment} />
             ) : undefined}
             attachments={{
               add: attach,

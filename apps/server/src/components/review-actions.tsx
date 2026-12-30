@@ -15,7 +15,10 @@ export function ReviewActions({ comment, images, busy, submit }: {
       </button>
       <button type="button" className="btn" disabled={busy || !comment.trim()} data-review-action="feedback"
         aria-keyshortcuts="Enter" onClick={() => submit('ready')}>Send feedback</button>
-      <dialog ref={dialog} className="review-confirm" aria-labelledby="review-title">
+      <dialog ref={dialog} className="review-confirm" aria-labelledby="review-title"
+        onKeyDown={event => {
+          if (event.key === 'Enter' && (event.repeat || event.ctrlKey || event.metaKey)) event.preventDefault();
+        }}>
         <h3 id="review-title">Mark this task ready to merge?</h3>
         {comment.trim() && <p>{comment}</p>}
         {images > 0 && <p>{images} {images === 1 ? 'image' : 'images'} attached</p>}

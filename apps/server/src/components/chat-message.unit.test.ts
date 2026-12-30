@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ChatCommentComposer, ChatMessage } from './chat-message.js';
+import { ChatCommentComposer, ChatMessage, composerShortcut } from './chat-message.js';
 
 function renderComposer(busy = false) {
   return renderToStaticMarkup(
@@ -47,4 +47,15 @@ describe('task comment attachments', () => {
     }));
     expect(html).not.toContain('disabled');
   });
+});
+
+it('reserves merge shortcuts for reviews and leaves newlines and composition alone', () => {
+  const enter = { key: 'Enter', ctrlKey: false, metaKey: false, shiftKey: false, repeat: false, isComposing: false };
+  expect(composerShortcut(enter, true)).toBe('feedback');
+  expect(composerShortcut({ ...enter, ctrlKey: true }, true)).toBe('merge');
+  expect(composerShortcut({ ...enter, metaKey: true }, true)).toBe('merge');
+  expect(composerShortcut({ ...enter, ctrlKey: true }, false)).toBe('comment');
+  expect(composerShortcut({ ...enter, shiftKey: true }, true)).toBeUndefined();
+  expect(composerShortcut({ ...enter, isComposing: true }, true)).toBeUndefined();
+  expect(composerShortcut({ ...enter, repeat: true }, true)).toBe('ignore');
 });

@@ -27,6 +27,14 @@ export function ChatMessage({
   );
 }
 
+export function composerShortcut(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'repeat' | 'isComposing'>,
+  reviewing: boolean) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  if (event.repeat) return 'ignore';
+  if (!reviewing) return 'comment';
+  return event.ctrlKey || event.metaKey ? 'merge' : 'feedback';
+}
+
 export function ChatCommentComposer({
   id,
   value,
@@ -87,11 +95,11 @@ export function ChatCommentComposer({
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+          const action = composerShortcut(event.nativeEvent, Boolean(actions));
+          if (!action) return;
           event.preventDefault();
-          if (event.repeat) return;
-          if (actions) {
-            const action = event.ctrlKey || event.metaKey ? 'merge' : 'feedback';
+          if (action === 'ignore') return;
+          if (action !== 'comment') {
             event.currentTarget.form?.querySelector<HTMLButtonElement>(`[data-review-action="${action}"]`)?.click();
             return;
           }

@@ -439,10 +439,15 @@ export function getTaskDetail(db: TaskyardDb, id: string): TaskDetail | null {
     .all()
     .map(formatTaskChild);
   const links = dependencyLinks(db, row.id);
+  // Read the version first so a concurrent update cannot authorize unseen activity.
+  const reviewVersion = row.status === 'review'
+    ? db.select({ version: lastActivityId(row.id) }).from(tasks).where(eq(tasks.id, row.id)).get()?.version
+    : undefined;
   const activity = listRecentActivity(db, row.id);
   return {
     ...toTask(db, row, blocked, parents),
     activity,
+    ...(reviewVersion !== undefined ? { review_version: reviewVersion } : {}),
     open_questions: activity.filter((entry): entry is QuestionSet => entry.type === 'question_set' && !entry.answers),
     children,
     blocked_by: links.blockedBy,
@@ -621,18 +626,22 @@ function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string
   return formatTaskActivity(inserted);
 }
 
-export function reviewTask(db: TaskyardDb, id: string, status: 'ready' | 'merge',
+// Activity IDs distinguish review cycles even when both status changes occur in one second.
+function lastActivityId(taskId: string) {
+  return sql<number>`(select coalesce(max(id), 0) from task_activity where task_id = ${taskId})`;
+}
+
+export function reviewTask(db: TaskyardDb, id: string, version: number, status: 'ready' | 'merge',
   comment: AddTaskCommentRequest, files: PreparedImage[] = []) {
   const task = getTaskRow(db, id);
   if (!task) throw new TaskError('Task not found', 404);
   if (status === 'ready' && !comment.text.trim()) throw new TaskError('Feedback is required');
   db.transaction(tx => {
     const result = tx.update(tasks).set({
-      status, updatedAt: activityUpdatedAt,
-      // D-003
-      ...(status === 'merge' ? { assignee: null } : {}),
-    }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'review'))).run();
-    if (!result.changes) throw new TaskError('This task is no longer ready to review. Refresh to see its status.', 409);
+      // Both outcomes must be discoverable by task next. D-003
+      status, updatedAt: activityUpdatedAt, assignee: null,
+    }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'review'), eq(lastActivityId(task.id), version))).run();
+    if (!result.changes) throw new TaskError('The review changed. Refresh and check the latest activity before submitting.', 409);
     if (comment.text.trim() || files.length) insertComment(tx, task.id, comment, files, undefined, false);
     tx.insert(taskActivity).values({
       taskId: task.id, kind: 'status', actor: comment.actor || 'user',

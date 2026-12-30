@@ -10,6 +10,7 @@ import * as search from '@/app/api/search/route';
 import * as tasks from '@/app/api/tasks/route';
 import * as task from '@/app/api/tasks/[id]/route';
 import * as claim from '@/app/api/tasks/[id]/claim/route';
+import * as review from '@/app/api/tasks/[id]/review/route';
 import * as comments from '@/app/api/tasks/[id]/comments/route';
 import * as taskDecisions from '@/app/api/tasks/[id]/decisions/route';
 import * as dependencies from '@/app/api/tasks/[id]/dependencies/route';
@@ -109,6 +110,7 @@ describe('task API authentication', () => {
     ['PATCH', '/api/tasks/fixture-id', task.PATCH],
     ['POST', '/api/tasks/fixture-id/claim', claim.POST],
     ['POST', '/api/tasks/fixture-id/comments', comments.POST],
+    ['POST', '/api/tasks/fixture-id/review?status=ready', review.POST],
     ['POST', '/api/tasks/fixture-id/decisions', taskDecisions.POST],
     ['PATCH', '/api/tasks/fixture-id/decisions', taskDecisions.PATCH],
     ['DELETE', '/api/tasks/fixture-id/decisions', taskDecisions.DELETE],
