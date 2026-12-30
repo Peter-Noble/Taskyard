@@ -5110,3 +5110,17 @@ span.ta35-label-pill {
   border: 1px solid var(--border);
   padding-inline: 6px;
 }
+
+/* Temporary task header previews */
+:root:has([data-header-preview="C"]) { --panel-head-h: 84px; }
+:root:has([data-header-preview="A"]) { --preview-height: 28px; }
+:root:has([data-header-preview="B"]) { --preview-height: 24px; }
+
+:root:has([data-header-preview="A"], [data-header-preview="B"]) .task-view-top {
+  .task-back, .task-view-details-toggle, .task-view-status-badge, .ta35-label-pill {
+    height: auto;
+    min-height: var(--preview-height);
+    padding-block: 0;
+  }
+  .task-back { width: var(--preview-height); }
+}
