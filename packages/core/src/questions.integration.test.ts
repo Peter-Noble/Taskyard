@@ -15,7 +15,9 @@ it('persists linked replies atomically, retains open requests and looks up old r
     const ask = (questions: typeof view[]) => askTaskQuestions(db, task.short_id, 'Agent', { title: 'Defaults', questions });
     expect(() => ask([view, view])).toThrow('Duplicate');
     const request = ask([view, { ...view, id: 'next' }]);
+    const firstUpdate = getTaskDetail(db, task.id)!.updated_at;
     const second = ask([view]);
+    expect(getTaskDetail(db, task.id)!.updated_at).not.toBe(firstUpdate);
     const id = request.request_id;
     expect(() => getTaskQuestions(db, other.id, id)).toThrow('not found');
     const flood = () => {

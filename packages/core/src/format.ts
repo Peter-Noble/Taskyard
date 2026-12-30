@@ -4,6 +4,7 @@ import type {
   Project,
   Task,
   TaskActivity,
+  QuestionSet,
   TaskChildSummary,
   TaskPriority,
   TaskStatus,
@@ -142,7 +143,7 @@ export function formatTaskActivity(row: TaskActivityRow): TaskActivity {
   const created_at = iso(row.timestamp) ?? new Date().toISOString();
 
   if (row.kind === 'question_set') {
-    return { ...payload, type: 'question_set', actor: row.actor, request_id: String(row.id), created_at } as import('@taskyard/protocol').QuestionSet;
+    return { ...payload, type: 'question_set', actor: row.actor, request_id: String(row.id), created_at } as QuestionSet;
   }
 
   if (row.kind === 'comment') {

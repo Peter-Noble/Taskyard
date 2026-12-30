@@ -596,6 +596,9 @@ export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRe
   return db.transaction(tx => insertComment(tx, existing.id, req, files));
 }
 
+// Keep fractional Unix seconds for the dashboard poll even on consecutive writes.
+const questionUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
+
 function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string, req: AddTaskCommentRequest,
   files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>) {
   const text = req.text.trim();
@@ -605,7 +608,7 @@ function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string
   }));
   const now = new Date();
   const inserted = tx.insert(taskActivity).values({
-    taskId: taskId,
+    taskId,
     kind: 'comment',
     actor: req.actor?.trim() || 'user',
     payload: JSON.stringify({ ...link, text, images: images.length ? images : undefined }),
@@ -614,7 +617,7 @@ function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string
   files.forEach(({ image, thumbnail }, i) => {
     tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
   });
-  tx.update(tasks).set({ updatedAt: now }).where(eq(tasks.id, taskId)).run();
+  tx.update(tasks).set({ updatedAt: link ? questionUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
   return formatTaskActivity(inserted);
 }
 
@@ -652,7 +655,7 @@ export function askTaskQuestions(db: TaskyardDb, id: string, actor: string, inpu
     const row = tx.insert(taskActivity).values({
       taskId: task.id, actor, kind: 'question_set', payload: JSON.stringify({ title, questions, thread_id }),
     }).returning().get();
-    tx.update(tasks).set({ updatedAt: new Date() }).where(eq(tasks.id, task.id)).run();
+    tx.update(tasks).set({ updatedAt: questionUpdatedAt }).where(eq(tasks.id, task.id)).run();
     return formatTaskActivity(row) as QuestionSet;
   });
 }

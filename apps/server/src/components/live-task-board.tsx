@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
-import { QuestionCard } from './question-card';
+import { QuestionCard, type QuestionDrafts } from './question-card';
 import { StatusShortcut } from './task-shortcuts';
 import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
@@ -275,13 +275,14 @@ export function LiveTaskRail({
 }
 
 type TaskDraftProps = {
+  questionDrafts: QuestionDrafts;
   drafts: Map<string, { text: string; files: File[] }>;
   focusComment: boolean;
   onFocused: () => void;
 };
 
 export function LiveTaskDetail({
-  drafts, focusComment, onFocused,
+  drafts, questionDrafts, focusComment, onFocused,
   projectId,
   projects,
   taskId,
@@ -323,7 +324,7 @@ export function LiveTaskDetail({
     );
   }
   return (
-    <TaskEditor drafts={drafts} focusComment={focusComment} onFocused={onFocused}
+    <TaskEditor questionDrafts={questionDrafts} drafts={drafts} focusComment={focusComment} onFocused={onFocused}
       key={taskId}
       taskId={taskId}
       refreshKey={refreshKey}
@@ -710,7 +711,7 @@ function TaskDependencies({
 }
 
 function TaskEditor({
-  drafts, focusComment, onFocused,
+  drafts, questionDrafts, focusComment, onFocused,
   taskId,
   refreshKey,
   remoteUpdatedAt,
@@ -1111,7 +1112,7 @@ function TaskEditor({
             const timestamp = <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>;
             if (item.type === 'question_set') {
               return <div className="question-anchor" key={'request-' + item.request_id} id={'question-set-' + item.request_id}>
-                <QuestionCard taskId={task.id} request={item}
+                <QuestionCard drafts={questionDrafts} taskId={task.id} request={item}
                   refresh={() => loadTaskRef.current(++requestSeq.current, false)} />
               </div>;
             }

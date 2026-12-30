@@ -1,20 +1,33 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES, type QuestionSet } from '@taskyard/protocol';
 import { ChatMessage } from './chat-message';
 import { DraftImage } from './comment-images';
 import './question-card.css';
 
-export function QuestionCard({ request, taskId, refresh }: {
+export type QuestionDrafts = Map<string, {
+  current: number;
+  later: boolean;
+  rows: { choice: string; custom: string; other: boolean; skipped: boolean; files: File[] }[];
+}>;
+
+export function QuestionCard({ request, taskId, drafts, refresh }: {
+  drafts: QuestionDrafts;
   request: QuestionSet;
   taskId: string;
   refresh: () => Promise<void>;
 }) {
   const { questions, actor: agent, title, request_id: id, answers: result } = request;
   const [busy, setBusy] = useState(false);
-  const [later, setLater] = useState(false);
-  const [current, setCurrent] = useState(0);
+  const [conflict, setConflict] = useState(false);
+  const [later, setLater] = useState(() => drafts.get(id)?.later ?? false);
+  const [current, setCurrent] = useState(() => drafts.get(id)?.current ?? 0);
   const customInput = useRef<HTMLTextAreaElement>(null);
-  const [rows, setRows] = useState(() => questions.map(() => ({ choice: '', custom: '', other: false, skipped: false, files: [] as File[] })));
+  const [rows, setRows] = useState(() => drafts.get(id)?.rows ?? questions.map(() => ({ choice: '', custom: '', other: false, skipped: false, files: [] as File[] })));
+  useEffect(() => {
+    if (result) drafts.delete(id);
+    else drafts.set(id, { current, later, rows });
+  }, [drafts, id, current, later, rows, result]);
+
   const [error, setError] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   const nav = useRef<HTMLDivElement>(null);
@@ -25,6 +38,8 @@ export function QuestionCard({ request, taskId, refresh }: {
 
   async function submit() {
     if (busy) return;
+    const total = answers.flatMap(a => a.files).reduce((sum, file) => sum + file.size, 0);
+    if (total > MAX_COMMENT_IMAGES * MAX_IMAGE_BYTES) return setError('Attach up to 60 MiB across all answers.');
     const form = new FormData();
     const payload = answers.map(({ text, skipped, files }, i) => {
       for (const file of files) form.append('image' + i, file);
@@ -40,6 +55,8 @@ export function QuestionCard({ request, taskId, refresh }: {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error || 'Could not submit answers.');
       }
+      setConflict(res.status === 409);
+      drafts.delete(id);
       await refresh();
       requestAnimationFrame(() => document.getElementById('question-set-' + id)?.scrollIntoView({ block: 'nearest' }));
     } catch (err) {
@@ -83,6 +100,8 @@ export function QuestionCard({ request, taskId, refresh }: {
             {later ? 'Resume questions' : 'Answer later'}
           </button>}
       </div>
+      {conflict && <p role="alert">This request was already answered. Your submission was not saved.</p>}
+      {result && <small>Submitted by {result[0]?.actor}</small>}
       {result && (
         <dl className="question-results">
           {questions.map((q, i) => {
