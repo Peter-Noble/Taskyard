@@ -27,6 +27,14 @@ export function ChatMessage({
   );
 }
 
+export function composerShortcut(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'repeat' | 'isComposing'>,
+  reviewing: boolean) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  if (event.repeat) return 'ignore';
+  if (!reviewing) return 'comment';
+  return event.ctrlKey || event.metaKey ? 'merge' : 'feedback';
+}
+
 export function ChatCommentComposer({
   id,
   value,
@@ -35,6 +43,7 @@ export function ChatCommentComposer({
   busy = false,
   maxLength,
   attachments,
+  actions,
 }: {
   id: string;
   value: string;
@@ -42,6 +51,7 @@ export function ChatCommentComposer({
   onSubmit: (event: FormEvent) => void | Promise<void>;
   busy?: boolean;
   maxLength?: number;
+  actions?: ReactNode;
   attachments?: { button: ReactNode; count: number; add: (files: FileList) => void };
 }) {
   const canPost = !busy && Boolean(value.trim() || attachments?.count);
@@ -55,7 +65,11 @@ export function ChatCommentComposer({
   }, [value]);
 
   return (
-    <form className="chat-compose" onSubmit={(event) => void onSubmit(event)}
+    <form className={actions ? 'chat-compose review-compose' : 'chat-compose'}
+      onSubmit={event => {
+        if (actions) event.preventDefault();
+        else void onSubmit(event);
+      }}
       onDragOver={attachments ? event => event.preventDefault() : undefined}
       onDrop={attachments ? event => {
         event.preventDefault();
@@ -81,21 +95,25 @@ export function ChatCommentComposer({
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+          const action = composerShortcut(event.nativeEvent, Boolean(actions));
+          if (!action) return;
           event.preventDefault();
-          if (!event.repeat && canPost) event.currentTarget.form?.requestSubmit();
+          if (action === 'ignore') return;
+          if (action !== 'comment') {
+            event.currentTarget.form?.querySelector<HTMLButtonElement>(`[data-review-action="${action}"]`)?.click();
+            return;
+          }
+          if (canPost) event.currentTarget.form?.requestSubmit();
         }}
-        placeholder="Add a comment… Shift+Enter for a new line"
+        placeholder={actions ? 'Add feedback…' : 'Add a comment… Shift+Enter for a new line'}
         autoComplete="off"
         rows={1}
       />
-      <button
-        type="submit"
-        className="btn btn-primary chat-compose-send"
-        disabled={!canPost}
-      >
-        {busy ? 'Posting…' : 'Comment'}
-      </button>
+      {actions ?? (
+        <button type="submit" className="btn btn-primary chat-compose-send" disabled={!canPost}>
+          {busy ? 'Posting…' : 'Comment'}
+        </button>
+      )}
     </form>
   );
 }

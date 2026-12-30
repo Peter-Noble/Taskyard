@@ -4973,6 +4973,58 @@ span.ta35-label-pill {
   }
 }
 
+.task-compose-footer[data-review] {
+  padding: 14px 16px;
+  background: var(--waiting-bg);
+  border-inline-start: 4px solid var(--waiting);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.review-compose {
+  flex-wrap: wrap;
+}
+
+.review-compose .chat-compose-input {
+  flex: 999 1 10rem;
+}
+
+.review-compose > .review-actions {
+  flex: 1 1 max-content;
+  max-width: 100%;
+}
+
+.review-compose > .review-actions > button {
+  flex: 1 0 auto;
+  min-height: 38px;
+}
+
+.review-confirm {
+  width: min(90vw, 28rem);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  background: var(--surface);
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.review-confirm p {
+  white-space: pre-wrap;
+}
+
+.review-confirm::backdrop {
+  background: #0006;
+}
+
+.review-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .task-project-picker,
 .task-status-options {
   padding: var(--space-3);

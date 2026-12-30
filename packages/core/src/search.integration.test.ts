@@ -10,7 +10,7 @@ import {
   updateIdea,
 } from './ideas.js';
 import { createProject } from './projects.js';
-import { addTaskComment, addTaskDecision, createTask, updateTask } from './tasks.js';
+import { addTaskComment, addTaskDecision, createTask, getTaskById, updateTask } from './tasks.js';
 import { people, projectAccess } from '@taskyard/db';
 import { search, searchQueryForFts, SearchError } from './search.js';
 
@@ -77,7 +77,7 @@ describe('full-text search', () => {
     expect(find({
       query: task.short_id,
       allProjects: true,
-    }).results[0]).toMatchObject({ id: task.id, type: 'task', updated_at: task.updated_at });
+    }).results[0]).toMatchObject({ id: task.id, type: 'task', updated_at: getTaskById(context.db, task.id)!.updated_at });
 
     updateTask(context.db, task.id, { description: 'Replacement brief', status: 'completed' });
     expect(find({ query: 'quixotic', projectId: project.id }).results).toHaveLength(0);

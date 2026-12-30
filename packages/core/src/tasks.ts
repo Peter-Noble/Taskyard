@@ -439,10 +439,15 @@ export function getTaskDetail(db: TaskyardDb, id: string): TaskDetail | null {
     .all()
     .map(formatTaskChild);
   const links = dependencyLinks(db, row.id);
+  // Read the version first so a concurrent update cannot authorize unseen activity.
+  const reviewVersion = row.status === 'review'
+    ? db.select({ version: lastActivityId(row.id) }).from(tasks).where(eq(tasks.id, row.id)).get()?.version
+    : undefined;
   const activity = listRecentActivity(db, row.id);
   return {
     ...toTask(db, row, blocked, parents),
     activity,
+    ...(reviewVersion !== undefined ? { review_version: reviewVersion } : {}),
     open_questions: activity.filter((entry): entry is QuestionSet => entry.type === 'question_set' && !entry.answers),
     children,
     blocked_by: links.blockedBy,
@@ -597,10 +602,10 @@ export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRe
 }
 
 // Keep fractional Unix seconds for the dashboard poll even on consecutive writes.
-const questionUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
+const activityUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
 
 function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string, req: AddTaskCommentRequest,
-  files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>) {
+  files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>, touchTask = true) {
   const text = req.text.trim();
   if (!text && !files.length) throw new TaskError('text is required');
   const images = files.map(({ image, width, height }) => ({
@@ -617,8 +622,32 @@ function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string
   files.forEach(({ image, thumbnail }, i) => {
     tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
   });
-  tx.update(tasks).set({ updatedAt: link ? questionUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
+  if (touchTask) tx.update(tasks).set({ updatedAt: link ? activityUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
   return formatTaskActivity(inserted);
+}
+
+// Activity IDs distinguish review cycles even when both status changes occur in one second.
+function lastActivityId(taskId: string) {
+  return sql<number>`(select coalesce(max(id), 0) from task_activity where task_id = ${taskId})`;
+}
+
+export function reviewTask(db: TaskyardDb, id: string, version: number, status: 'ready' | 'merge',
+  comment: AddTaskCommentRequest, files: PreparedImage[] = []) {
+  const task = getTaskRow(db, id);
+  if (!task) throw new TaskError('Task not found', 404);
+  if (status === 'ready' && !comment.text.trim()) throw new TaskError('Feedback is required');
+  db.transaction(tx => {
+    const result = tx.update(tasks).set({
+      // Both outcomes must be discoverable by task next. D-003
+      status, updatedAt: activityUpdatedAt, assignee: null,
+    }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'review'), eq(lastActivityId(task.id), version))).run();
+    if (!result.changes) throw new TaskError('The review changed. Refresh and check the latest activity before submitting.', 409);
+    if (comment.text.trim() || files.length) insertComment(tx, task.id, comment, files, undefined, false);
+    tx.insert(taskActivity).values({
+      taskId: task.id, kind: 'status', actor: comment.actor || 'user',
+      payload: JSON.stringify({ from: 'review', to: status }),
+    }).run();
+  });
 }
 
 function requiredText(value: unknown, max: number): string {
@@ -655,7 +684,7 @@ export function askTaskQuestions(db: TaskyardDb, id: string, actor: string, inpu
     const row = tx.insert(taskActivity).values({
       taskId: task.id, actor, kind: 'question_set', payload: JSON.stringify({ title, questions, thread_id }),
     }).returning().get();
-    tx.update(tasks).set({ updatedAt: questionUpdatedAt }).where(eq(tasks.id, task.id)).run();
+    tx.update(tasks).set({ updatedAt: activityUpdatedAt }).where(eq(tasks.id, task.id)).run();
     return formatTaskActivity(row) as QuestionSet;
   });
 }

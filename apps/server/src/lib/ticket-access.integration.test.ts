@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import * as review from '@/app/api/tasks/[id]/review/route';
 import * as taskComments from '@/app/api/tasks/[id]/comments/route';
 import * as images from '@/app/api/images/[id]/route';
 import { createIdea, createSession, createTask, getDb, getProjectRole, getTaskById, personFromToken, pollCliLogin, startCliLogin } from '@taskyard/core';
@@ -85,6 +86,43 @@ describe('ticket and project access', () => {
     expect(res.status).toBe(201);
     return (await res.json()).ticket.id as string;
   }
+
+  it('restricts task review to project staff and posts feedback with its image exactly once', async () => {
+    const owner = account('owner');
+    const projectId = await addProject(owner, 'Review');
+    const other = account('other');
+    await grant(owner, await addProject(owner, 'Other'), 'other', 'member');
+    const created = createTask(context.db, { project_id: projectId, title: 'Review', status: 'review' });
+    const endpoint = '/api/tasks/' + created.short_id;
+    const target = params(created.short_id);
+    const initial = await task.GET(request(endpoint, owner), target);
+    const version = String((await initial.json()).task.review_version);
+    const post = (token: string, status: string, text: string) => {
+      const req = request(endpoint + '/review?status=' + status, token, 'POST', { text });
+      req.headers.set('X-Review-Version', version);
+      return review.POST(req, target);
+    };
+    expect((await post(other, 'merge', '')).status).toBe(404);
+    expect((await post(owner, 'completed', '')).status).toBe(400);
+    expect((await post(owner, 'ready', '  ')).status).toBe(400);
+    const png = await sharp({ create: { width: 20, height: 10, channels: 3, background: 'red' } }).png().toBuffer();
+    const form = new FormData();
+    form.set('text', 'Fix the alignment');
+    form.append('image', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'review.png');
+    const response = await review.POST(new Request('http://localhost' + endpoint + '/review?status=ready', {
+      method: 'POST', headers: { Cookie: 'taskyard_session=' + owner, 'X-Review-Version': version }, body: form,
+    }), target);
+    expect(response.status).toBe(200);
+    expect((await post(owner, 'merge', 'Late approval')).status).toBe(409);
+    const detail = await task.GET(request(endpoint, owner), target);
+    expect((await detail.json()).task).toMatchObject({
+      status: 'ready',
+      activity: [
+        { type: 'comment', actor: 'owner', text: 'Fix the alignment', images: [{ width: 20, height: 10 }] },
+        { type: 'status_change', actor: 'owner', from: 'review', to: 'ready' },
+      ],
+    });
+  });
 
   it('stores ordered image-only task comments and restricts both image sizes to staff', async () => {
     const owner = account('owner');

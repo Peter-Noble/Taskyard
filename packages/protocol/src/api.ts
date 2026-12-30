@@ -208,6 +208,7 @@ export type TaskChildSummary = {
 export type TaskDetail = Task & {
   activity: TaskActivity[];
   open_questions?: QuestionSet[];
+  review_version?: number;
   children: TaskChildSummary[];
   blocked_by: TaskLink[];
   blocks: TaskLink[];

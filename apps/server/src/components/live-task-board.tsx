@@ -1,4 +1,5 @@
 'use client';
+import { ReviewActions } from './review-actions';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -732,6 +733,7 @@ function TaskEditor({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [files, setFiles] = useState<File[]>(() => drafts.get(taskId)?.files ?? []);
   const picker = useRef<HTMLInputElement>(null);
+  const reviewing = task?.status === 'review';
   const [comment, setComment] = useState(() => drafts.get(taskId)?.text ?? '');
 
   useEffect(() => {
@@ -867,9 +869,13 @@ function TaskEditor({
     setFiles([...files, ...added]);
   }
 
-  async function sendComment(event: FormEvent) {
+  function sendComment(event: FormEvent) {
     event.preventDefault();
-    if (commentSubmittingRef.current || (!comment.trim() && !files.length)) return;
+    return postComment();
+  }
+
+  async function postComment(status?: 'ready' | 'merge') {
+    if (commentSubmittingRef.current || (status !== 'merge' && !comment.trim() && !files.length)) return;
     commentSubmittingRef.current = true;
     setCommentBusy(true);
     setError(null);
@@ -877,12 +883,14 @@ function TaskEditor({
       const form = new FormData();
       form.set('text', comment);
       files.forEach(file => form.append('image', file));
-      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, {
+      const endpoint = status ? 'review?status=' + status : 'comments';
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/${endpoint}`, {
         method: 'POST',
-        ...(files.length ? { body: form } : {
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: comment }),
-        }),
+        headers: {
+          ...(!files.length && { 'Content-Type': 'application/json' }),
+          ...(status && { 'X-Review-Version': String(task?.review_version) }),
+        },
+        body: files.length ? form : JSON.stringify({ text: comment }),
       });
       if (!res.ok) {
         setError(await readError(res));
@@ -1163,7 +1171,7 @@ function TaskEditor({
             );
           })}
         </div>
-        <footer className="task-compose-footer">
+        <footer className="task-compose-footer" data-review={reviewing || undefined}>
           {!!task.open_questions?.length && <div className="open-questions">
             Open questions
             {task.open_questions.map(request => (
@@ -1187,6 +1195,9 @@ function TaskEditor({
             ))}
           </div>}
           <ChatCommentComposer
+            actions={reviewing ? (
+              <ReviewActions key={task.review_version} comment={comment} images={files.length} busy={commentBusy} submit={postComment} />
+            ) : undefined}
             attachments={{
               add: attach,
               count: files.length,
