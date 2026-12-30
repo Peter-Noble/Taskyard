@@ -4,6 +4,7 @@ import { ReviewActions } from './review-actions';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
 import { QuestionCard, type QuestionDrafts } from './question-card';
+import { TaskBackButton } from './workspace-seams';
 import { StatusShortcut } from './task-shortcuts';
 import { CommentImages, DraftImage } from './comment-images';
 import type { Project, Task, TaskDetail, TaskStatus } from '@taskyard/protocol';
@@ -963,7 +964,7 @@ function TaskEditor({
         <div className="task-view-top">
           <div className="task-header-meta">
             <div className="task-view-heading">
-              <button type="button" className="task-back" aria-label="Back to tasks" onClick={() => onSelectTask(task)}>←</button>
+              <TaskBackButton onBack={() => onSelectTask(task)} />
               <span className="entity-num">{task.short_id}</span>
               <h2 className="task-detail-title">{task.title}</h2>
             </div>

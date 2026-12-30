@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   DEFAULT_PANEL_VISIBILITY,
   writePanelVisibility,
@@ -14,6 +14,24 @@ function subscribeToCompactLayout(onChange: () => void) {
   const media = window.matchMedia(COMPACT_WORKSPACE);
   media.addEventListener('change', onChange);
   return () => media.removeEventListener('change', onChange);
+}
+
+const TaskListContext = createContext<{ visible: boolean; reveal: () => void } | null>(null);
+
+export function TaskBackButton({ onBack }: { onBack: () => void }) {
+  const list = useContext(TaskListContext);
+  if (!list || list.visible) return null;
+  return (
+    <button type="button" className="task-back" aria-label="Back to tasks" onClick={() => {
+      list.reveal();
+      onBack();
+    }}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5" />
+      </svg>
+    </button>
+  );
 }
 
 type WorkspaceSeamsProps = {
@@ -103,7 +121,12 @@ export function WorkspaceSeams({
         )}
         <section ref={detail} className="workspace-center" aria-label="Dashboard detail" tabIndex={-1}>
           {streamHead ? <div className="workspace-slot-head">{streamHead}</div> : null}
-          <div className="workspace-slot-body">{streamBody}</div>
+          <TaskListContext.Provider value={{
+            visible: compact ? !detailOpen : open.tasks,
+            reveal: () => { if (!compact && !open.tasks) toggle('tasks'); },
+          }}>
+            <div className="workspace-slot-body">{streamBody}</div>
+          </TaskListContext.Provider>
         </section>
         {open.threads ? (
           <OpenRail side="threads" head={threadHead} body={threadBody} onHide={() => toggle('threads')} />

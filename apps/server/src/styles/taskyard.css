@@ -4922,7 +4922,7 @@ span.ta35-label-pill {
     background: var(--surface);
     border: 1px solid var(--border);
     cursor: pointer;
-    font-size: 18px;
+    padding: 0;
   }
 
   .task-detail-title, .task-view-inline-meta {
