@@ -116,7 +116,7 @@ export const taskActivity = sqliteTable('task_activity', {
   taskId: text('task_id')
     .notNull()
     .references(() => tasks.id),
-  kind: text('kind', { enum: ['status', 'comment', 'change'] }).notNull(),
+  kind: text('kind', { enum: ['status', 'comment', 'change', 'question_set'] }).notNull(),
   actor: text('actor').notNull(),
   payload: text('payload').notNull(),
   timestamp: integer('timestamp', { mode: 'timestamp' }).$defaultFn(() => new Date()),

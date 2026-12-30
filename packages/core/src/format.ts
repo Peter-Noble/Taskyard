@@ -4,6 +4,7 @@ import type {
   Project,
   Task,
   TaskActivity,
+  QuestionSet,
   TaskChildSummary,
   TaskPriority,
   TaskStatus,
@@ -141,9 +142,16 @@ export function formatTaskActivity(row: TaskActivityRow): TaskActivity {
   }
   const created_at = iso(row.timestamp) ?? new Date().toISOString();
 
+  if (row.kind === 'question_set') {
+    return { ...payload, type: 'question_set', actor: row.actor, request_id: String(row.id), created_at } as QuestionSet;
+  }
+
   if (row.kind === 'comment') {
     return {
       type: 'comment',
+      ...(typeof payload.request_id === 'string' && typeof payload.question_id === 'string' &&
+        (payload.outcome === 'answered' || payload.outcome === 'skipped')
+        ? { request_id: payload.request_id, question_id: payload.question_id, outcome: payload.outcome } : {}),
       ...(Array.isArray(payload.images) ? { images: payload.images } : {}),
       actor: row.actor,
       text: typeof payload.text === 'string' ? payload.text : '',

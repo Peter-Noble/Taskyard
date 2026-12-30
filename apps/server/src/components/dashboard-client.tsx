@@ -9,6 +9,7 @@ import { SearchDialog } from '@/components/search-dialog';
 import { ChatStream, StreamHeaderSub } from '@/components/chat-stream';
 import { MachineDock, ThreadRailAside, ThreadRailHead } from '@/components/machine-dock';
 import { NewThreadModal } from '@/components/new-thread-modal';
+import type { QuestionDrafts } from './question-card';
 import { LiveTaskDetail, LiveTaskRail, type TaskReference } from '@/components/live-task-board';
 import { WorkspaceSeams } from '@/components/workspace-seams';
 import { type PanelVisibility } from '@/lib/panel-visibility';
@@ -40,6 +41,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
   const [resolvedTask, setResolvedTask] = useState<{ urlId: string; id: string | null } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [focusTask, setFocusTask] = useState<string | null>(null);
+  const [questionDrafts] = useState<QuestionDrafts>(() => new Map());
   const [drafts] = useState(() => new Map<string, { text: string; files: File[] }>());
   const [taskTick, setTaskTick] = useState(0);
   const [selectedTaskUpdatedAt, setSelectedTaskUpdatedAt] = useState<string | null>(null);
@@ -277,6 +279,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             ) : (
               <div className="center-view task-detail-view">
                 <LiveTaskDetail
+                  questionDrafts={questionDrafts}
                   drafts={drafts}
                   focusComment={focusTask === selectedTaskId}
                   onFocused={() => setFocusTask(null)}

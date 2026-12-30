@@ -1,4 +1,4 @@
-import { commentImages, projects, taskActivity, taskDecisions, taskDependencies, tasks } from '@taskyard/db';
+import { threads, commentImages, projects, taskActivity, taskDecisions, taskDependencies, tasks } from '@taskyard/db';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { TaskyardDb } from '@taskyard/db';
@@ -10,6 +10,8 @@ import type {
   DecisionStatus,
   Task,
   TaskActivity,
+  QuestionSet,
+  TaskAnswer,
   TaskDecision,
   TaskDetail,
   TaskLink,
@@ -201,7 +203,14 @@ function listRecentActivity(db: TaskyardDb, taskId: string, limit = 50): TaskAct
     .map(formatTaskActivity)
     .reverse();
 
-  const history: TaskActivity[] = [];
+  // Retain older open cards and the original card for any recent reply.
+  const recent = new Set(entries.filter(e => e.type === 'question_set').map(e => e.request_id));
+  const replies = entries.flatMap(e => e.type === 'comment' && e.request_id ? [Number(e.request_id)] : []);
+  const older = db.select().from(taskActivity).where(and(eq(taskActivity.taskId, taskId),
+    eq(taskActivity.kind, 'question_set'), or(sql`json_extract(${taskActivity.payload}, '$.answers') IS NULL`,
+      inArray(taskActivity.id, replies)))).orderBy(asc(taskActivity.id)).all()
+    .filter(row => !recent.has(String(row.id))).map(formatTaskActivity);
+  const history: TaskActivity[] = [...older];
   for (const entry of entries) {
     const last = history.at(-1);
     if (
@@ -430,9 +439,11 @@ export function getTaskDetail(db: TaskyardDb, id: string): TaskDetail | null {
     .all()
     .map(formatTaskChild);
   const links = dependencyLinks(db, row.id);
+  const activity = listRecentActivity(db, row.id);
   return {
     ...toTask(db, row, blocked, parents),
-    activity: listRecentActivity(db, row.id),
+    activity,
+    open_questions: activity.filter((entry): entry is QuestionSet => entry.type === 'question_set' && !entry.answers),
     children,
     blocked_by: links.blockedBy,
     blocks: links.blocks,
@@ -582,25 +593,110 @@ export type PreparedImage = { image: Buffer; thumbnail: Buffer; width: number; h
 export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRequest, files: PreparedImage[] = []) {
   const existing = getTaskRow(db, id);
   if (!existing) return null;
+  return db.transaction(tx => insertComment(tx, existing.id, req, files));
+}
+
+// Keep fractional Unix seconds for the dashboard poll even on consecutive writes.
+const questionUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
+
+function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string, req: AddTaskCommentRequest,
+  files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>) {
   const text = req.text.trim();
   if (!text && !files.length) throw new TaskError('text is required');
   const images = files.map(({ image, width, height }) => ({
     id: randomUUID(), width, height, bytes: image.length,
   }));
   const now = new Date();
+  const inserted = tx.insert(taskActivity).values({
+    taskId,
+    kind: 'comment',
+    actor: req.actor?.trim() || 'user',
+    payload: JSON.stringify({ ...link, text, images: images.length ? images : undefined }),
+    timestamp: now,
+  }).returning().get();
+  files.forEach(({ image, thumbnail }, i) => {
+    tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
+  });
+  tx.update(tasks).set({ updatedAt: link ? questionUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
+  return formatTaskActivity(inserted);
+}
+
+function requiredText(value: unknown, max: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
+    throw new TaskError(`Expected 1 to ${max} characters`);
+  }
+  return value.trim();
+}
+
+export function askTaskQuestions(db: TaskyardDb, id: string, actor: string, input: unknown): QuestionSet {
+  const task = getTaskRow(db, id);
+  if (!task) throw new TaskError('Task not found', 404);
+  const body = input as Partial<QuestionSet> | null;
+  const title = requiredText(body?.title, 200);
+  if (!Array.isArray(body?.questions) || !body.questions.length || body.questions.length > 9) {
+    throw new TaskError('Provide 1 to 9 questions');
+  }
+  const questions = body.questions.map(q => {
+    const id = requiredText(q?.id, 64);
+    const label = requiredText(q.label ?? id, 64);
+    const title = requiredText(q.title, 1000);
+    if (!Array.isArray(q.options) || q.options.length > 12) throw new TaskError('Provide up to 12 options');
+    const options = q.options.map(option => requiredText(option, 500));
+    if (new Set(options).size !== options.length) throw new TaskError('Duplicate option');
+    return { id, label, title, options };
+  });
+  if (new Set(questions.map(q => q.id)).size !== questions.length) throw new TaskError('Duplicate question ID');
+  const thread_id = body.thread_id === undefined ? undefined : requiredText(body.thread_id, 128);
+  if (thread_id && !db.select({ id: threads.id }).from(threads)
+    .where(and(eq(threads.id, thread_id), eq(threads.projectId, task.projectId))).get()) {
+    throw new TaskError('Unknown project thread');
+  }
   return db.transaction(tx => {
-    const inserted = tx.insert(taskActivity).values({
-      taskId: existing.id,
-      kind: 'comment',
-      actor: req.actor?.trim() || 'user',
-      payload: JSON.stringify({ text, images: images.length ? images : undefined }),
-      timestamp: now,
+    const row = tx.insert(taskActivity).values({
+      taskId: task.id, actor, kind: 'question_set', payload: JSON.stringify({ title, questions, thread_id }),
     }).returning().get();
-    files.forEach(({ image, thumbnail }, i) => {
-      tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
+    tx.update(tasks).set({ updatedAt: questionUpdatedAt }).where(eq(tasks.id, task.id)).run();
+    return formatTaskActivity(row) as QuestionSet;
+  });
+}
+
+export function getTaskQuestions(db: TaskyardDb, id: string, requestId: string): QuestionSet {
+  const task = getTaskRow(db, id);
+  const row = task && /^[1-9]\d{0,14}$/.test(requestId) && db.select().from(taskActivity)
+    .where(and(eq(taskActivity.id, Number(requestId)), eq(taskActivity.taskId, task.id),
+      eq(taskActivity.kind, 'question_set'))).get();
+  if (!row) throw new TaskError('Question set not found', 404);
+  return formatTaskActivity(row) as QuestionSet;
+}
+
+export function answerTaskQuestions(db: TaskyardDb, id: string, requestId: string, actor: string,
+  input: unknown, uploads: PreparedImage[][] = []) {
+  const request = getTaskQuestions(db, id, requestId);
+  if (request.answers) throw new TaskError('Questions already answered', 409);
+  if (!Array.isArray(input) || input.length !== request.questions.length || uploads.length > input.length) {
+    throw new TaskError('Answer or skip every question');
+  }
+  const task = getTaskRow(db, id)!;
+  return db.transaction(tx => {
+    const answers = request.questions.map((question, index) => {
+      const answer = input[index];
+      const files = uploads[index] ?? [];
+      const outcome = answer?.outcome;
+      if (answer?.question_id !== question.id || (outcome !== 'skipped' && outcome !== 'answered') ||
+        (outcome === 'skipped' && (answer.text || files.length))) throw new TaskError('Invalid answer');
+      const text = outcome === 'skipped' ? 'Skipped' : requiredText(answer.text, 10000);
+      const link = { request_id: requestId, question_id: question.id, outcome };
+      const entry = insertComment(tx, task.id, { actor, text }, files, link);
+      if (entry.type !== 'comment') throw new TaskError('Comment creation failed');
+      return { ...entry, ...link };
     });
-    tx.update(tasks).set({ updatedAt: now }).where(eq(tasks.id, existing.id)).run();
-    return formatTaskActivity(inserted);
+    // Roll back the comments and images if another responder got here first.
+    const result = tx.update(taskActivity).set({
+      payload: JSON.stringify({ title: request.title, questions: request.questions, thread_id: request.thread_id, answers }),
+    }).where(and(eq(taskActivity.id, Number(requestId)), eq(taskActivity.taskId, task.id),
+      eq(taskActivity.kind, 'question_set'), sql`json_extract(${taskActivity.payload}, '$.answers') IS NULL`)).run();
+    if (!result.changes) throw new TaskError('Questions already answered', 409);
+    return { ...request, answers };
   });
 }
 
