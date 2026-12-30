@@ -87,9 +87,15 @@ export function ChatCommentComposer({
         maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (actions || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (!event.repeat && canPost) event.currentTarget.form?.requestSubmit();
+          if (event.repeat) return;
+          if (actions) {
+            const action = event.ctrlKey || event.metaKey ? 'merge' : 'feedback';
+            event.currentTarget.form?.querySelector<HTMLButtonElement>(`[data-review-action="${action}"]`)?.click();
+            return;
+          }
+          if (canPost) event.currentTarget.form?.requestSubmit();
         }}
         placeholder={actions ? 'Add feedback…' : 'Add a comment… Shift+Enter for a new line'}
         autoComplete="off"

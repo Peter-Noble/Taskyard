@@ -15,8 +15,8 @@ export function ReviewPreview({ comment, images }: { comment: string; images: nu
 
   return (
     <div className="review-actions">
-      <button type="button" className="btn btn-primary" onClick={() => preview(true)}>Ready to merge</button>
-      <button type="button" className="btn" disabled={!comment.trim()} onClick={() => preview(false)}>Send feedback</button>
+      <button type="button" className="btn btn-primary" data-review-action="merge" aria-keyshortcuts="Control+Enter Meta+Enter" onClick={() => preview(true)}>Ready to merge <kbd>Ctrl/⌘ ↵</kbd></button>
+      <button type="button" className="btn" disabled={!comment.trim()} data-review-action="feedback" aria-keyshortcuts="Enter" onClick={() => preview(false)}>Send feedback <kbd>↵</kbd></button>
       <dialog ref={dialog} className="review-confirm" aria-labelledby="review-title">
         <small className="form-label">Preview only · No changes saved</small>
         <h3 id="review-title">
