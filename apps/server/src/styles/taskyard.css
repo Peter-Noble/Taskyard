@@ -5009,23 +5009,6 @@ span.ta35-label-pill {
   min-height: 38px;
 }
 
-.review-confirm {
-  width: min(90vw, 28rem);
-  border: 1px solid var(--border);
-  color: var(--fg);
-  background: var(--surface);
-  padding: var(--space-5);
-  overflow-wrap: anywhere;
-}
-
-.review-confirm p {
-  white-space: pre-wrap;
-}
-
-.review-confirm::backdrop {
-  background: #0006;
-}
-
 .review-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
