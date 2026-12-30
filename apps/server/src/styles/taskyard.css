@@ -4973,7 +4973,12 @@ span.ta35-label-pill {
   }
 }
 
-/* Temporary review composer preview. */
+.task-compose-footer[data-review] {
+  padding: 14px 16px;
+  background: var(--waiting-bg);
+  border-inline-start: 4px solid var(--waiting);
+}
+
 .review-actions {
   display: flex;
   flex-wrap: wrap;

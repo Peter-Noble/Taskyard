@@ -1,6 +1,0 @@
-.task-compose-footer[data-review] {
-  padding: 14px 16px;
-  background: var(--waiting-bg);
-  border-inline-start: 4px solid var(--waiting);
-}
-.review-actions kbd { font: 11px var(--font-mono); margin-inline-start: 4px; }

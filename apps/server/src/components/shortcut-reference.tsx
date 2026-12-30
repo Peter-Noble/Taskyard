@@ -8,8 +8,9 @@ const shortcuts = [
     ['Alt + R', 'Set the selected task to Ready for agent'],
     ['Hold Alt + R', 'Use ↑ or ↓ to choose a status. Release R to apply or press Esc to cancel.'],
   ]],
-  ['Review preview', [
-    ['Enter', 'Open the feedback confirmation when text is present'],
+  ['Task review', [
+    ['Enter', 'Send nonblank feedback and return the task to Ready for agent'],
+    ['Shift + Enter', 'Insert a new line'],
     ['Ctrl / ⌘ + Enter', 'Open the Ready to merge confirmation'],
     ['Esc', 'Cancel and keep your draft'],
   ]],

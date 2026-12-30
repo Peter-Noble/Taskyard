@@ -597,10 +597,10 @@ export function addTaskComment(db: TaskyardDb, id: string, req: AddTaskCommentRe
 }
 
 // Keep fractional Unix seconds for the dashboard poll even on consecutive writes.
-const questionUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
+const activityUpdatedAt = sql`max(round(coalesce(${tasks.updatedAt}, 0) * 1000) + 1, round(unixepoch('subsec') * 1000)) / 1000.0`;
 
 function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string, req: AddTaskCommentRequest,
-  files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>) {
+  files: PreparedImage[], link?: Pick<TaskAnswer, 'request_id' | 'question_id' | 'outcome'>, touchTask = true) {
   const text = req.text.trim();
   if (!text && !files.length) throw new TaskError('text is required');
   const images = files.map(({ image, width, height }) => ({
@@ -617,8 +617,28 @@ function insertComment(tx: Pick<TaskyardDb, 'insert' | 'update'>, taskId: string
   files.forEach(({ image, thumbnail }, i) => {
     tx.insert(commentImages).values({ id: images[i]!.id, activityId: inserted.id, image, thumbnail }).run();
   });
-  tx.update(tasks).set({ updatedAt: link ? questionUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
+  if (touchTask) tx.update(tasks).set({ updatedAt: link ? activityUpdatedAt : now }).where(eq(tasks.id, taskId)).run();
   return formatTaskActivity(inserted);
+}
+
+export function reviewTask(db: TaskyardDb, id: string, status: 'ready' | 'merge',
+  comment: AddTaskCommentRequest, files: PreparedImage[] = []) {
+  const task = getTaskRow(db, id);
+  if (!task) throw new TaskError('Task not found', 404);
+  if (status === 'ready' && !comment.text.trim()) throw new TaskError('Feedback is required');
+  db.transaction(tx => {
+    const result = tx.update(tasks).set({
+      status, updatedAt: activityUpdatedAt,
+      // D-003
+      ...(status === 'merge' ? { assignee: null } : {}),
+    }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'review'))).run();
+    if (!result.changes) throw new TaskError('This task is no longer ready to review. Refresh to see its status.', 409);
+    if (comment.text.trim() || files.length) insertComment(tx, task.id, comment, files, undefined, false);
+    tx.insert(taskActivity).values({
+      taskId: task.id, kind: 'status', actor: comment.actor || 'user',
+      payload: JSON.stringify({ from: 'review', to: status }),
+    }).run();
+  });
 }
 
 function requiredText(value: unknown, max: number): string {
@@ -655,7 +675,7 @@ export function askTaskQuestions(db: TaskyardDb, id: string, actor: string, inpu
     const row = tx.insert(taskActivity).values({
       taskId: task.id, actor, kind: 'question_set', payload: JSON.stringify({ title, questions, thread_id }),
     }).returning().get();
-    tx.update(tasks).set({ updatedAt: questionUpdatedAt }).where(eq(tasks.id, task.id)).run();
+    tx.update(tasks).set({ updatedAt: activityUpdatedAt }).where(eq(tasks.id, task.id)).run();
     return formatTaskActivity(row) as QuestionSet;
   });
 }
