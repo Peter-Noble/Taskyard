@@ -35,3 +35,17 @@
 }
 .question-preview input[type=radio]:focus-visible { outline: none; }
 .question-preview > small { display: block; margin-top: 8px; }
+
+.question-anchor { width: 100%; }
+.question-card { width: 100%; }
+.question-card .chat-msg-body { border-right-color: var(--accent); }
+.question-card .question-index { grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr)); }
+.preview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.preview-footer { max-height: 40%; overflow-y: auto; }

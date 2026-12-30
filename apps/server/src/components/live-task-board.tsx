@@ -1,6 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { AnswerPreview, QuestionPreview, type PreviewAnswer } from './question-preview';
+import { useQuestionPreview } from './question-preview';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_IMAGE_TYPES, MAX_COMMENT_IMAGES, MAX_IMAGE_BYTES } from '@taskyard/protocol';
@@ -747,7 +747,7 @@ function TaskEditor({
   }, [focusComment, task, onFocused]);
   const questionDesign = useSearchParams().get('ta-80-design') ?? '';
   const questionMode = questionDesign === 'A';
-  const [answers, setAnswers] = useState<PreviewAnswer[] | null>(null);
+  const questionPreview = useQuestionPreview();
   const [commentBusy, setCommentBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -826,7 +826,7 @@ function TaskEditor({
     snap();
     const frame = requestAnimationFrame(snap);
     return () => cancelAnimationFrame(frame);
-  }, [task?.id, task?.activity.length, answers]);
+  }, [task?.id, task?.activity.length]);
 
   async function patchTask(body: Record<string, string | null>) {
     setError(null);
@@ -1154,25 +1154,21 @@ function TaskEditor({
               </ChatMessage>
             );
           })}
-          {questionMode && answers && <AnswerPreview answers={answers} />}
+          {questionMode && questionPreview.history}
         </div>
-        <footer className={questionMode ? 'task-compose-footer question-footer' : 'task-compose-footer'}>
+        {questionMode ? questionPreview.footer : <footer className="task-compose-footer">
           <input type="file" hidden multiple ref={picker} accept={COMMENT_IMAGE_TYPES.join(',')}
             onChange={event => {
               if (event.target.files) attach(event.target.files);
               event.target.value = '';
             }}
           />
-          {!questionMode && files.length > 0 && <div className="comment-tray">
+          {files.length > 0 && <div className="comment-tray">
             {files.map((file, i) => (
               <DraftImage key={i} file={file} busy={commentBusy}
                 remove={() => setFiles(files.filter((_, index) => i !== index))} />
             ))}
           </div>}
-          {questionMode ? (
-            answers ? <button className="btn" onClick={() => setAnswers(null)}>Reset preview</button> :
-              <QuestionPreview submit={setAnswers} />
-          ) : (
             <ChatCommentComposer
               attachments={{
                 add: attach,
@@ -1186,8 +1182,7 @@ function TaskEditor({
               onSubmit={sendComment}
               busy={commentBusy}
             />
-          )}
-        </footer>
+        </footer>}
       </div>
     </div>
   );

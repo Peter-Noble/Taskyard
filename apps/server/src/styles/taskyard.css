@@ -5049,10 +5049,6 @@ span.ta35-label-pill {
 }
 
 /* Temporary agent question composer. */
-.question-footer {
-  max-height: 85%;
-  overflow-y: auto;
-}
 
 .question-preview fieldset {
   display: grid;
