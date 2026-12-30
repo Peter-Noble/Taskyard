@@ -128,6 +128,7 @@ function CategoryInput({
               id={`${listId}-${index}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={index === highlight}
               className={`ta35-label-popup-option${index === highlight ? ' is-selected' : ''}`}
               onMouseDown={(event) => event.preventDefault()}
@@ -202,12 +203,12 @@ export function TaskLabelCreateFields<Priority extends TaskPriority | null>({
                   value={value.priority ?? ''}
                   onChange={(event) => onChange({ ...value, priority: (event.target.value || null) as Priority })}
                 >
-                  {allowUnsetPriority ? <option value="">No priority</option> : null}
-                  {TASK_PRIORITIES.map((p) => (
+                  {[...TASK_PRIORITIES].reverse().map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.label}
                     </option>
                   ))}
+                  {allowUnsetPriority ? <option value="">No priority</option> : null}
                 </select>
               </span>
             </label>
@@ -283,6 +284,9 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
 
   useEffect(() => {
     if (!open) return;
+    if (open === 'priority') {
+      rootRef.current?.querySelector<HTMLButtonElement>('.ta35-label-popup-option.is-selected')?.focus();
+    }
     function onPointerDown(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
         if (openRef.current === 'category') commitCategory();
@@ -290,6 +294,13 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
       }
     }
     function onKey(event: KeyboardEvent) {
+      if (open === 'priority' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        const options = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('.ta35-label-popup-option') ?? []);
+        const index = options.findIndex(option => option === document.activeElement);
+        if (index < 0) return;
+        event.preventDefault();
+        options[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+      }
       if (event.key === 'Escape') {
         if (openRef.current === 'category') setCategoryDraft(valueRef.current.category);
         if (openRef.current === 'type') typeTrigger.current?.focus();
@@ -383,21 +394,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
         {onChange && open === 'priority' ? (
           <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
             <div className="ta35-label-popup-options">
-              {allowUnsetPriority ? (
-                <button
-                  type="button"
-                  className={`ta35-label-popup-option${value.priority === null ? ' is-selected' : ''}`}
-                  onClick={() => {
-                    void onChange({ ...value, priority: null as Priority });
-                    priorityTrigger.current?.focus();
-                    setOpen(null);
-                  }}
-                >
-                  <PrioritySwatch priority={null} />
-                  {taskPriorityLabel(null)}
-                </button>
-              ) : null}
-              {TASK_PRIORITIES.map((p) => (
+              {[...TASK_PRIORITIES].reverse().map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -412,6 +409,20 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
                   {p.label}
                 </button>
               ))}
+              {allowUnsetPriority ? (
+                <button
+                  type="button"
+                  className={`ta35-label-popup-option${value.priority === null ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    void onChange({ ...value, priority: null as Priority });
+                    priorityTrigger.current?.focus();
+                    setOpen(null);
+                  }}
+                >
+                  <PrioritySwatch priority={null} />
+                  {taskPriorityLabel(null)}
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}

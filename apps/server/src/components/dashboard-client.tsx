@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Machine, Project, SearchResult, Thread } from '@taskyard/protocol';
+import { TaskShortcuts } from './task-shortcuts';
 import { AppShell } from '@/components/app-shell';
 import { SearchDialog } from '@/components/search-dialog';
 import { ChatStream, StreamHeaderSub } from '@/components/chat-stream';
@@ -38,6 +39,8 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [resolvedTask, setResolvedTask] = useState<{ urlId: string; id: string | null } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [focusTask, setFocusTask] = useState<string | null>(null);
+  const [drafts] = useState(() => new Map<string, { text: string; files: File[] }>());
   const [taskTick, setTaskTick] = useState(0);
   const [selectedTaskUpdatedAt, setSelectedTaskUpdatedAt] = useState<string | null>(null);
   const [liveProjectId, setLiveProjectId] = useState<string | null>(null);
@@ -169,6 +172,8 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
               <select
                 className="form-select task-rail-project"
                 aria-label="Project"
+                aria-keyshortcuts="Alt+P"
+                title="Switch project (Alt+P)"
                 value={liveProjectId ?? ''}
                 onChange={(event) => {
                   if (requestedTaskId) {
@@ -191,6 +196,8 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             <button
               type="button"
               className="btn btn-primary btn-rail-new"
+              aria-keyshortcuts="Alt+N"
+              title="New task (Alt+N)"
               disabled={!liveProjectId}
               onClick={handleNewTask}
             >
@@ -270,6 +277,9 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             ) : (
               <div className="center-view task-detail-view">
                 <LiveTaskDetail
+                  drafts={drafts}
+                  focusComment={focusTask === selectedTaskId}
+                  onFocused={() => setFocusTask(null)}
                   projectId={liveProjectId}
                   projects={visibleProjects}
                   taskId={selectedTaskId}
@@ -320,6 +330,12 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
         />
       )}
     >
+      <TaskShortcuts projects={visibleProjects} onNew={handleNewTask} onNavigate={setFocusTask}
+        onProject={id => {
+          if (id === liveProjectId) return;
+          showChat();
+          setLiveProjectId(id);
+        }} />
       <WorkspaceSeams
         initialPanels={initialPanels}
         detailOpen={detailOpen}
