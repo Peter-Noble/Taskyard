@@ -5124,3 +5124,18 @@ span.ta35-label-pill {
   }
   .task-back { width: var(--preview-height); }
 }
+
+@container (min-width: 800px) {
+  :root:has([data-header-preview="D"]) .task-view-top {
+    .task-header-meta { display: contents; }
+    .task-view-heading { flex: 0 1 auto; }
+    .task-detail-title { flex: 0 1 auto; }
+    > .ta35-labels-pills { margin-inline: auto; }
+    .task-view-inline-meta { order: 1; }
+    .task-view-top-actions {
+      order: 2;
+      container-type: normal;
+      flex: none;
+    }
+  }
+}
