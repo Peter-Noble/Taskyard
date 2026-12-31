@@ -340,6 +340,7 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             <option value="E">E · Type after title</option>
             <option value="F">F · Assignee after title, status after category</option>
             <option value="G">G · 84px with Details top right</option>
+            <option value="H">H · Flexible gap before Details</option>
             <option value="original">Current</option>
           </select>
         )}
