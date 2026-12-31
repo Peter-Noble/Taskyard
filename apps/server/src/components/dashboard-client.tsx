@@ -34,7 +34,6 @@ type ProjectsResponse = { projects: Project[] };
 export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibility }) {
   const router = useRouter();
   const params = useSearchParams();
-  const headerDesign = params.get('ta-85-design');
   const requestedTaskId = params.get('task');
   const composingTask = !requestedTaskId && params.get('new') === '1';
   const { active, loaded: collectionsLoaded, select: selectCollection } = useCollections();
@@ -325,25 +324,6 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
   return (
     <AppShell
       actions={(
-        <>
-        {headerDesign && (
-          <select aria-label="Header preview" data-header-preview={headerDesign} value={headerDesign}
-            onChange={event => {
-              const query = new URLSearchParams(params);
-              query.set('ta-85-design', event.target.value);
-              router.replace('?' + query);
-            }}>
-            <option value="A">A · 28px controls</option>
-            <option value="B">B · 24px controls</option>
-            <option value="C">C · 84px headers</option>
-            <option value="D">D · Single row when wide</option>
-            <option value="E">E · Type after title</option>
-            <option value="F">F · Assignee after title, status after category</option>
-            <option value="G">G · 84px with Details top right</option>
-            <option value="H">H · Flexible gap before Details</option>
-            <option value="original">Current</option>
-          </select>
-        )}
         <SearchDialog
           entity="task"
           scopeId={liveProjectId}
@@ -351,7 +331,6 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
           disabled={!liveProjectId}
           onSelect={handleSearchSelect}
         />
-        </>
       )}
     >
       <TaskShortcuts projects={visibleProjects} onNew={handleNewTask} onNavigate={setFocusTask}

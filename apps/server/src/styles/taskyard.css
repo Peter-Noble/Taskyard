@@ -3010,60 +3010,52 @@ html:has(body.launcher-page) {
 .task-view-head {
   box-sizing: border-box;
   flex-shrink: 0;
-  height: var(--panel-head-h);
-  min-height: var(--panel-head-h);
-  max-height: var(--panel-head-h);
-  padding: 0 var(--space-5);
-  display: flex;
-  align-items: center;
-  overflow: hidden;
+  min-width: 0;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-}
-
-.task-view-head.has-label-pills {
-  overflow: visible;
   position: relative;
   z-index: 4;
 }
 
-.task-view-head.is-open {
-  height: auto;
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-  align-items: stretch;
-  flex-direction: column;
-}
-
 .task-view-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(58%) auto minmax(0, 1fr);
+  gap: 3px 6px;
   align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  width: 100%;
+  min-height: calc(var(--panel-head-h) - 1px);
+  padding: 2px 12px;
+  .task-header-meta {
+    grid-area: 1 / 1 / 2 / -1;
+    padding-inline-end: 80px;
+    row-gap: 2px;
+  }
+  > .ta35-labels-pills { grid-area: 2 / 2; justify-content: center; margin: 0; }
+  .task-view-top-actions { display: contents; }
+  .task-status-menu { grid-area: 2 / 3; }
+  .task-view-details-toggle { grid-area: 1 / 1 / 2 / -1; justify-self: end; }
+  .task-view-top-actions > .btn { grid-area: 3 / 1 / 4 / -1; justify-self: end; }
 }
 
-.task-view-heading {
-  display: contents;
-}
+/* Equal side tracks center the badges until either side needs its natural width. */
+.task-view-top[data-single-row] {
+  grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr);
+  .task-header-meta { grid-area: 1 / 1; padding-inline-end: 0; }
+  > .ta35-labels-pills { grid-row: 1; }
+  .task-status-menu { grid-row: 1; }
+  .task-view-details-toggle { grid-column: 4; }
 
-.task-view-head.is-open .task-view-top {
-  box-sizing: border-box;
-  height: var(--panel-head-h);
-  min-height: var(--panel-head-h);
-  padding: 0 var(--space-5);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  &:has(.task-view-top-actions > .btn) {
+    grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr) max-content;
+    .task-view-top-actions > .btn { grid-area: 1 / 4; }
+    .task-view-details-toggle { grid-column: 5; }
+  }
 }
 
 .task-view-top .task-detail-title {
   flex: 0 1 auto;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .task-view-top .entity-num {
@@ -3075,7 +3067,6 @@ html:has(body.launcher-page) {
   flex: 0 0 auto;
   font-size: 13px;
   color: var(--muted);
-  white-space: nowrap;
 }
 
 .task-view-blocker {
@@ -3086,14 +3077,6 @@ html:has(body.launcher-page) {
   color: var(--accent);
   font: inherit;
   cursor: pointer;
-}
-
-.task-view-top-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 0 0 auto;
 }
 
 .task-view-details-toggle {
@@ -3133,6 +3116,7 @@ html:has(body.launcher-page) {
 
 .task-view-details,
 .task-view-error {
+  border-top: 1px solid var(--border);
   padding: var(--space-3) var(--space-5);
 }
 
@@ -4490,10 +4474,6 @@ span.ta35-label-pill {
   overflow: visible;
 }
 
-.ta35-labels-task-view .task-view-head {
-  overflow: visible;
-}
-
 .ta35-labels-list-preview {
   border: 1px solid var(--border);
   background: var(--bg);
@@ -4799,19 +4779,12 @@ span.ta35-label-pill {
 }
 
 @container (max-width: 1023px) {
-  .task-view-head,
   .discussion-panel .stream-header {
     height: auto;
     min-height: 0;
     max-height: none;
   }
 
-  .task-view-head {
-    padding: 0;
-  }
-
-  .task-view-top,
-  .task-view-head.is-open .task-view-top,
   .discussion-panel .stream-header-view {
     flex-wrap: wrap;
     height: auto;
@@ -4820,31 +4793,14 @@ span.ta35-label-pill {
     gap: var(--space-2);
   }
 
-  .task-view-heading {
-    display: flex;
-    flex: 1 1 100%;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-
   .task-view-heading .entity-num {
     flex-shrink: 0;
   }
 
-  .task-view-top .task-detail-title,
-  .task-view-inline-meta,
   .discussion-panel .stream-title,
   .discussion-panel .stream-sub {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .task-view-top .task-detail-title {
-    flex: 1;
-  }
-
-  .task-view-inline-meta {
-    max-width: 100%;
   }
 
   .task-view-head > .task-view-details {
@@ -4856,13 +4812,11 @@ span.ta35-label-pill {
     overflow-wrap: anywhere;
   }
 
-  .discussion-panel .stream-header-main,
-  .task-view-top > .ta35-labels-pills {
+  .discussion-panel .stream-header-main {
     flex: 1 1 100%;
   }
 
-  .discussion-panel .stream-header-actions,
-  .task-view-top-actions {
+  .discussion-panel .stream-header-actions {
     flex-wrap: wrap;
     max-width: 100%;
   }
@@ -4894,27 +4848,7 @@ span.ta35-label-pill {
   }
 }
 
-/* Keep actions beside task labels while the panel has room. */
 .task-view {
-  .task-view-head {
-    height: auto;
-    min-height: var(--panel-head-h);
-    max-height: none;
-    padding: 0;
-  }
-
-  .task-view-top, .task-view-head.is-open .task-view-top {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px 10px;
-    padding: 2px 12px;
-    height: auto;
-  }
-
-  .task-view-head.is-open .task-view-top {
-    min-height: var(--panel-head-h);
-  }
-
   .task-view-heading, .task-header-meta {
     display: flex;
     align-items: center;
@@ -4942,23 +4876,7 @@ span.ta35-label-pill {
   }
 
   .task-header-meta {
-    flex: 1 1 100%;
     flex-wrap: wrap;
-  }
-
-  .task-view-heading { flex: 1 1 16rem; }
-
-  .task-view-top > .ta35-labels-pills {
-    flex: 0 1 auto;
-    margin: 0;
-  }
-
-  /* Reserve room for the icon and status before deciding whether to wrap. */
-  .task-view-top-actions {
-    container: task-actions / inline-size;
-    flex: 1 0 184px;
-    justify-content: flex-end;
-    margin: 0;
   }
 
   .ta35-labels-pills, .ta35-label-pill-wrap, .ta35-label-pill, .task-view-inline-meta {
@@ -4976,11 +4894,6 @@ span.ta35-label-pill {
 
   @container (max-width: 480px) {
     .ta35-label-pill { padding-inline: 4px; }
-  }
-
-  @container task-actions (width < 220px) {
-    .task-view-details-toggle span { display: none; }
-    .task-view-details-toggle::before { content: 'ⓘ'; font-size: 16px; }
   }
 }
 
@@ -5114,99 +5027,3 @@ span.ta35-label-pill {
   border: 1px solid var(--border);
   padding-inline: 6px;
 }
-
-/* Temporary task header previews */
-:root:has([data-header-preview="C"], [data-header-preview="G"]) { --panel-head-h: 84px; }
-:root:has([data-header-preview="A"]) { --preview-height: 28px; }
-:root:has([data-header-preview="B"]) { --preview-height: 24px; }
-
-:root:has([data-header-preview="A"], [data-header-preview="B"]) .task-view-top {
-  .task-back, .task-view-details-toggle, .task-view-status-badge, .ta35-label-pill {
-    height: auto;
-    min-height: var(--preview-height);
-    padding-block: 0;
-  }
-  .task-back { width: var(--preview-height); }
-}
-
-@container (min-width: 800px) {
-  :root:has([data-header-preview="D"], [data-header-preview="E"], [data-header-preview="F"]) .task-view-top {
-    .task-header-meta { display: contents; }
-    .task-view-heading { flex: 0 1 auto; }
-    .task-detail-title { flex: 0 1 auto; }
-    > .ta35-labels-pills { margin-inline: auto; }
-    .task-view-inline-meta { order: 1; }
-    .task-view-top-actions {
-      order: 2;
-      container-type: normal;
-      flex: none;
-    }
-  }
-}
-
-@container (min-width: 800px) {
-  :root:has([data-header-preview="E"]) .task-view-top > .ta35-labels-pills {
-    margin-inline-start: 0;
-  }
-
-  :root:has([data-header-preview="F"]) .task-view-top {
-    .task-view-inline-meta { order: 0; }
-    > .ta35-labels-pills { margin-inline-end: 0; }
-    .task-view-details-toggle { order: 1; }
-  }
-}
-
-/* H keeps the same badge order and Details position at every width. */
-:root:has([data-header-preview="H"]) .task-view-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(58%) auto minmax(0, 1fr);
-  gap: 3px 6px;
-  padding-block: 2px;
-  .task-header-meta {
-    grid-area: 1 / 1 / 2 / -1;
-    padding-inline-end: 80px;
-    row-gap: 2px;
-  }
-  .task-view-heading, .task-detail-title { flex: 0 1 auto; }
-  > .ta35-labels-pills { grid-area: 2 / 2; justify-content: center; }
-  .task-view-top-actions { display: contents; container-type: normal; }
-  .task-status-menu { grid-area: 2 / 3; }
-  .task-view-details-toggle { grid-area: 1 / 1 / 2 / -1; justify-self: end; }
-  .task-view-top-actions > .btn { grid-area: 3 / 1 / 4 / -1; justify-self: end; }
-}
-
-/* Equal side tracks center the badges until either side needs its natural width. */
-:root:has([data-header-preview="H"]) .task-view-top[data-single-row] {
-  grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr);
-  .task-header-meta { grid-area: 1 / 1; padding-inline-end: 0; }
-  > .ta35-labels-pills { grid-row: 1; }
-  .task-status-menu { grid-row: 1; }
-  .task-view-details-toggle { grid-column: 4; }
-
-  &:has(.task-view-top-actions > .btn) {
-    grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr) max-content;
-    .task-view-top-actions > .btn { grid-area: 1 / 4; }
-    .task-view-details-toggle { grid-column: 5; }
-  }
-}
-
-:root:has([data-header-preview="G"]) .task-view-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 6px;
-  .task-header-meta { grid-area: 1 / 1; }
-  .task-view-heading { flex: 0 1 auto; }
-  .task-view-top-actions { display: contents; container-type: normal; }
-  .task-view-details-toggle { grid-area: 1 / 2; justify-self: end; }
-  > .ta35-labels-pills { grid-area: 2 / 1; }
-  :is(.task-status-menu, .task-view-status-badge) { grid-area: 2 / 2; justify-self: end; }
-}
-
-@container (max-width: 420px) {
-  :root:has([data-header-preview="G"]) .task-view-top {
-    > .ta35-labels-pills { grid-column: 1 / -1; }
-    :is(.task-status-menu, .task-view-status-badge) { grid-area: 3 / 1 / 4 / -1; }
-  }
-}
-
-select[data-header-preview] { max-width: min(36vw, 15rem); }

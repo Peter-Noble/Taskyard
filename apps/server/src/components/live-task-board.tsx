@@ -1,5 +1,4 @@
 'use client';
-import { useSearchParams } from 'next/navigation';
 import { ReviewActions } from './review-actions';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -705,12 +704,12 @@ function TaskDependencies({
   );
 }
 
-function useHeaderFit(enabled: boolean, taskId?: string) {
+function useHeaderFit(taskId?: string) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const row = ref.current;
-    if (!row || !enabled) return;
+    if (!row) return;
     const details = row.querySelector<HTMLElement>('.task-view-details-toggle')!;
     function fit() {
       if (!row) return;
@@ -731,7 +730,7 @@ function useHeaderFit(enabled: boolean, taskId?: string) {
       document.fonts.removeEventListener('loadingdone', fit);
       row.removeAttribute('data-single-row');
     };
-  }, [enabled, taskId]);
+  }, [taskId]);
   return ref;
 }
 
@@ -757,8 +756,7 @@ function TaskEditor({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [files, setFiles] = useState<File[]>(() => drafts.get(taskId)?.files ?? []);
   const picker = useRef<HTMLInputElement>(null);
-  const headerDesign = useSearchParams().get('ta-85-design');
-  const headerRef = useHeaderFit(headerDesign === 'H', task?.id);
+  const headerRef = useHeaderFit(task?.id);
   const reviewing = task?.status === 'review';
   const [comment, setComment] = useState(() => drafts.get(taskId)?.text ?? '');
 
@@ -1001,7 +999,6 @@ function TaskEditor({
     );
   }
 
-  const statusFirst = headerDesign === 'H' || headerDesign === 'F';
   const detailsButton = (
     <button
       type="button"
@@ -1013,7 +1010,6 @@ function TaskEditor({
       <span>Details</span>
     </button>
   );
-  const headerOpen = detailsOpen || Boolean(error);
 
   const labelValues: TaskLabelValues = {
     taskType: task.task_type,
@@ -1023,7 +1019,7 @@ function TaskEditor({
 
   return (
     <div className="task-view" aria-label="Task detail">
-      <header className={`task-view-head${headerOpen ? ' is-open' : ''} has-label-pills`}>
+      <header className="task-view-head">
         <div className="task-view-top" ref={headerRef}>
           <div className="task-header-meta">
             <div className="task-view-heading">
@@ -1052,9 +1048,8 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
-            {!statusFirst && detailsButton}
             <StatusShortcut
-              afterStatus={statusFirst && detailsButton}
+              afterStatus={detailsButton}
               statuses={STATUSES}
               status={task.status}
               save={async status => {
