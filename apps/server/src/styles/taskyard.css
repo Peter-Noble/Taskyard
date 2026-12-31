@@ -4009,6 +4009,7 @@ html:has(body.launcher-page) {
 }
 
 .ta35-type-swatch,
+.status-swatch,
 .ta35-priority-swatch {
   width: 8px;
   height: 8px;
@@ -5014,30 +5015,12 @@ span.ta35-label-pill {
   min-height: 38px;
 }
 
-.review-confirm {
-  width: min(90vw, 28rem);
-  border: 1px solid var(--border);
-  color: var(--fg);
-  background: var(--surface);
-  padding: var(--space-5);
-  overflow-wrap: anywhere;
-}
-
-.review-confirm p {
-  white-space: pre-wrap;
-}
-
-.review-confirm::backdrop {
-  background: #0006;
-}
-
 .review-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.task-project-picker,
-.task-status-options {
+.task-project-picker {
   padding: var(--space-3);
   color: var(--fg);
   background: var(--surface);
@@ -5058,20 +5041,31 @@ span.ta35-label-pill {
   top: 0;
 }
 
-.task-status-options {
-  position: absolute;
-  top: 100%;
-  right: var(--space-2);
-  z-index: 10;
+.task-status-menu .ta35-label-popup {
+  left: auto;
+  right: 0;
+  min-width: 11rem;
+  max-height: 60vh;
+  overflow: auto;
 }
 
-.task-status-options [role='option'] {
-  padding: var(--space-2);
-}
+.task-status-menu {
+  .status-open { --status-color: #3985c6; }
+  .status-ready { --status-color: #07a88c; }
+  .status-in_progress { --status-color: #6558e8; }
+  .status-waiting { --status-color: #e48a0c; }
+  .status-review { --status-color: #bc54bd; }
+  .status-merge { --status-color: #009dc6; }
+  .status-completed { --status-color: #4a9b3c; }
+  .status-backlog { --status-color: #939aa7; }
+  .status-cancelled { --status-color: #de5252; }
 
-.task-status-options [aria-selected='true'] {
-  color: var(--surface);
-  background: var(--fg);
+  .status-pill {
+    border-color: var(--status-color);
+    white-space: nowrap;
+  }
+
+  .status-swatch { background: var(--status-color); }
 }
 
 .shortcut-reference {

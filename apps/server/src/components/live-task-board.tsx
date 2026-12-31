@@ -51,15 +51,7 @@ function useProjectCategorySuggestions(projectId: string | null | undefined, ref
 }
 
 const STATUSES: TaskStatus[] = [
-  'backlog',
-  'open',
-  'ready',
-  'in_progress',
-  'review',
-  'merge',
-  'waiting',
-  'completed',
-  'cancelled',
+  'open', 'ready', 'in_progress', 'waiting', 'review', 'merge', 'completed', 'backlog', 'cancelled',
 ];
 
 function badgeClass(status: TaskStatus): string {
@@ -764,13 +756,19 @@ function TaskEditor({
 
   useEffect(() => {
     function focusOnEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+      if (event.key !== 'Escape' || event.isComposing ||
           event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-          document.querySelector('dialog[open], [aria-modal="true"], [aria-expanded="true"][aria-haspopup]')) return;
-      document.getElementById('live-task-comment')?.focus();
+          document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      const input = document.getElementById('live-task-comment');
+      if (!input) return;
+      const fromList = event.target instanceof Element && event.target.closest('.live-task-rail');
+      // Observe Escape before list controls handle it, then let local dismissals finish.
+      requestAnimationFrame(() => {
+        if (fromList || !event.defaultPrevented) input.focus();
+      });
     }
-    window.addEventListener('keydown', focusOnEscape);
-    return () => window.removeEventListener('keydown', focusOnEscape);
+    window.addEventListener('keydown', focusOnEscape, true);
+    return () => window.removeEventListener('keydown', focusOnEscape, true);
   }, []);
   const briefEditingRef = useRef(false);
   const activeTaskIdRef = useRef(taskId);
@@ -1009,14 +1007,6 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
-            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
-              try {
-                return await patchTask({ status });
-              } catch {
-                setError('Could not update task status.');
-                return false;
-              }
-            }} />
             <button
               type="button"
               className="task-view-details-toggle"
@@ -1026,20 +1016,14 @@ function TaskEditor({
             >
               <span>Details</span>
             </button>
-            <select
-              className={`badge ${badgeClass(task.status)} task-view-status-badge`}
-              aria-label="Status"
-              aria-keyshortcuts="Alt+R"
-              title="Alt+R for Ready, hold to choose a status"
-              value={task.status}
-              onChange={(event) => void patchTask({ status: event.target.value })}
-            >
-              {STATUSES.map((item) => (
-                <option key={item} value={item}>
-                  {TASK_STATUS_LABELS[item]}
-                </option>
-              ))}
-            </select>
+            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
+              try {
+                return await patchTask({ status });
+              } catch {
+                setError('Could not update task status.');
+                return false;
+              }
+            }} />
           </span>
         </div>
         {detailsOpen ? (
@@ -1217,7 +1201,7 @@ function TaskEditor({
           </div>}
           <ChatCommentComposer
             actions={reviewing ? (
-              <ReviewActions key={task.review_version} comment={comment} images={files.length} busy={commentBusy} submit={postComment} />
+              <ReviewActions key={task.review_version} comment={comment} busy={commentBusy} submit={postComment} />
             ) : undefined}
             attachments={{
               add: attach,

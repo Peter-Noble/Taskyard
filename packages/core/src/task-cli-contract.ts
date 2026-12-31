@@ -1,5 +1,5 @@
 // Bump this whenever the contract text changes. Keep the revision check in agents-file.unit.test.ts current.
-export const TASK_CLI_CONTRACT_REVISION = 6;
+export const TASK_CLI_CONTRACT_REVISION = 8;
 
 export const TASK_CLI_CONTRACT = `## Taskyard
 
@@ -33,11 +33,13 @@ Persist progress with the \`taskyard task\` CLI. It prints JSON on stdout. The p
 
 New tasks default to \`open\` and need direction before an agent can claim them. Claim a task before you start it. \`ready\` means an agent may claim it. \`review\` means the work is finished and a person should look. \`merge\` means the person approved the work and any agent may claim it to merge the branch. \`task next\` returns \`merge\` tasks before \`ready\` ones, so a task in \`review\` waits for a person. \`review\` and \`merge\` tasks still block anything that depends on them.
 
-One task is one branch named after the task, such as \`ta-14-short-slug\`. If \`git status\` is clean and no other task in this project is \`in_progress\`, create the branch in this checkout and work here. If the tree is dirty or another task is in progress, stop and tell the user; never stash or discard changes you did not make. Commit on the task branch as you finish; a fix you had to make along the way goes in its own commit. Branching and committing on the task branch are pre-approved; ask before push, reset, rebase, or merging into the default branch. If you park an unfinished task, keep the branch and name it in the task comment so the next session can pick it up.
+One task is one branch named after the task, such as \`ta-14-short-slug\`. If \`git status\` is clean and no other task in this project is \`in_progress\`, create the branch in this checkout and work here. If the tree is dirty or another task is in progress, stop and tell the user; never stash or discard changes you did not make. Commit on the task branch as you finish; a fix you had to make along the way goes in its own commit. Branching and committing on the task branch are pre-approved; a task in \`merge\` grants permission to merge its branch into the default branch locally and delete the merged task branch without further confirmation. Ask before other default-branch merges, pushes, resets or rebases. If you park an unfinished task, keep the branch and name it in the task comment so the next session can pick it up.
 
 To finish a \`merge\` task: claim it, merge its branch into the default branch with a plain merge commit, delete the task branch, then set the task \`completed\`. A task approved before the branch workflow has no task branch; when its commits are already on the default branch, set it \`completed\` without merging. If the merge conflicts, comment with the conflict and set the task back to \`review\`.
 
 The brief is the task description. It describes the work the task asks for. Leave it in place when you finish. Do not rewrite it into a report of the work. How the task was completed, and the state you left the project in, goes in a comment.
+
+Before moving GUI work to Ready to review, have a subagent review the code and inspect the rendered UI yourself. Fix any issues and repeat the relevant checks until both pass. Whenever possible, attach screenshots of the finished UI to the task comment for the human reviewer.
 
 Before ending every turn on a task, write back progress and set its status, even if you only discussed the brief or asked a question.
 
