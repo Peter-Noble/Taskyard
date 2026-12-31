@@ -1,6 +1,6 @@
 'use client';
 
-import { ChoicePill } from './choice-pill';
+import { ChoicePill, useTaskMenuPosition } from './choice-pill';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { TaskPriority, TaskType } from '@taskyard/protocol';
 import {
@@ -265,6 +265,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
   const openRef = useRef(open);
   const rootRef = useRef<HTMLDivElement>(null);
   const categoryId = useId();
+  const categoryMenuRef = useTaskMenuPosition(open === 'category');
   const type = taskTypeMeta(value.taskType);
   const priorityTone = value.priority === null ? 'ta35-label-pill-muted' : taskPriorityTone(value.priority);
   categoryDraftRef.current = categoryDraft;
@@ -417,7 +418,7 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
             {value.category.trim() || 'No category'}
           </button>
           {open === 'category' ? (
-            <div className="ta35-label-popup ta35-label-popup-category" role="dialog" aria-label="Change category">
+            <div ref={categoryMenuRef} className="ta35-label-popup ta35-label-popup-category" role="dialog" aria-label="Change category">
               <label className="ta35-labels-field">
                 <span className="form-label">Category</span>
                 <CategoryInput

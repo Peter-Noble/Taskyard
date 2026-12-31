@@ -5041,10 +5041,21 @@ span.ta35-label-pill {
   top: 0;
 }
 
+.task-view-top .ta35-label-pill-wrap {
+  position: relative;
+}
+
+.task-view-top .ta35-label-popup {
+  width: 11rem;
+  min-width: 0;
+  max-width: calc(100cqi - 16px);
+}
+
+.task-view-top .ta35-label-popup-category {
+  width: 14rem;
+}
+
 .task-status-menu .ta35-label-popup {
-  left: auto;
-  right: 0;
-  min-width: 11rem;
   max-height: 60vh;
   overflow: auto;
 }
