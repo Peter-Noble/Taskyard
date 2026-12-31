@@ -1,5 +1,5 @@
 // Bump this whenever the contract text changes. Keep the revision check in agents-file.unit.test.ts current.
-export const TASK_CLI_CONTRACT_REVISION = 7;
+export const TASK_CLI_CONTRACT_REVISION = 8;
 
 export const TASK_CLI_CONTRACT = `## Taskyard
 
@@ -38,6 +38,8 @@ One task is one branch named after the task, such as \`ta-14-short-slug\`. If \`
 To finish a \`merge\` task: claim it, merge its branch into the default branch with a plain merge commit, delete the task branch, then set the task \`completed\`. A task approved before the branch workflow has no task branch; when its commits are already on the default branch, set it \`completed\` without merging. If the merge conflicts, comment with the conflict and set the task back to \`review\`.
 
 The brief is the task description. It describes the work the task asks for. Leave it in place when you finish. Do not rewrite it into a report of the work. How the task was completed, and the state you left the project in, goes in a comment.
+
+Before moving GUI work to Ready to review, have a subagent review the code and inspect the rendered UI yourself. Fix any issues and repeat the relevant checks until both pass. Whenever possible, attach screenshots of the finished UI to the task comment for the human reviewer.
 
 Before ending every turn on a task, write back progress and set its status, even if you only discussed the brief or asked a question.
 
