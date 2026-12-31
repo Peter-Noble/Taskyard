@@ -4009,6 +4009,7 @@ html:has(body.launcher-page) {
 }
 
 .ta35-type-swatch,
+.status-swatch,
 .ta35-priority-swatch {
   width: 8px;
   height: 8px;
@@ -5043,17 +5044,23 @@ span.ta35-label-pill {
   overflow: auto;
 }
 
-.task-status-menu .status-pill {
-  border-color: currentColor;
-  background: var(--surface);
-  white-space: nowrap;
-}
+.task-status-menu {
+  .status-open { --status-color: #3985c6; }
+  .status-ready { --status-color: #07a88c; }
+  .status-in_progress { --status-color: #6558e8; }
+  .status-waiting { --status-color: #e48a0c; }
+  .status-review { --status-color: #bc54bd; }
+  .status-merge { --status-color: #009dc6; }
+  .status-completed { --status-color: #4a9b3c; }
+  .status-backlog { --status-color: #939aa7; }
+  .status-cancelled { --status-color: #de5252; }
 
-.task-status-menu .status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
+  .status-pill {
+    border-color: var(--status-color);
+    white-space: nowrap;
+  }
+
+  .status-swatch { background: var(--status-color); }
 }
 
 .shortcut-reference {

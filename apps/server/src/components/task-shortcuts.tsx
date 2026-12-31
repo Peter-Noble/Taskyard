@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Project, TaskStatus } from '@taskyard/protocol';
+import { ChoicePill } from './choice-pill';
 import { TASK_STATUS_LABELS } from '@/lib/task-labels';
 
 function shortcut(event: KeyboardEvent) {
@@ -84,8 +85,7 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
   );
 }
 
-export function StatusShortcut({ statuses, status, save, badgeClass }: {
-  badgeClass: (value: TaskStatus) => string;
+export function StatusShortcut({ statuses, status, save }: {
   statuses: TaskStatus[];
   status: TaskStatus;
   save: (next: TaskStatus) => Promise<boolean>;
@@ -106,6 +106,9 @@ export function StatusShortcut({ statuses, status, save, badgeClass }: {
     }
   }
 
+  const choice = (id: TaskStatus) => ({
+    id, label: TASK_STATUS_LABELS[id], swatch: 'status-swatch status-' + id,
+  });
   const menu = useRef<HTMLSpanElement>(null);
   const previous = useRef<HTMLElement | null>(null);
 
@@ -120,7 +123,7 @@ export function StatusShortcut({ statuses, status, save, badgeClass }: {
   }
 
   useEffect(() => {
-    if (highlight) menu.current?.querySelector<HTMLButtonElement>('.is-selected')?.focus();
+    if (highlight) menu.current?.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus();
   }, [highlight]);
 
   useEffect(() => {
@@ -130,9 +133,15 @@ export function StatusShortcut({ statuses, status, save, badgeClass }: {
       timer = undefined;
     }
     function down(event: KeyboardEvent) {
-      if (timer !== undefined && event.key === 'Escape') {
-        event.preventDefault();
+      if (timer !== undefined && event.code !== 'KeyR') {
         cancel();
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          const step = event.key === 'ArrowUp' ? -1 : 1;
+          open(statuses[statuses.indexOf('ready') + step] ?? 'ready');
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+        }
         return;
       }
       if (!shortcut(event) || event.code !== 'KeyR') return;
@@ -157,7 +166,7 @@ export function StatusShortcut({ statuses, status, save, badgeClass }: {
       document.removeEventListener('keyup', up);
       window.removeEventListener('blur', cancel);
     };
-  }, [status, highlight]);
+  }, [status, statuses, highlight]);
 
   return <>
     {undo && status === undo.after && <button type="button" className="btn btn-sm"
@@ -177,28 +186,23 @@ export function StatusShortcut({ statuses, status, save, badgeClass }: {
           setHighlight(statuses[index] ?? highlight);
         }
       }}>
-      <button type="button" className={`ta35-label-pill status-pill ${badgeClass(status)}`}
-        aria-label={`Status: ${TASK_STATUS_LABELS[status]}`} aria-expanded={!!highlight}
-        aria-haspopup="dialog" aria-keyshortcuts="Alt+R" title="Alt+R for Ready, hold to choose a status"
-        onClick={event => {
-          event.currentTarget.focus();
-          if (highlight) setHighlight(null);
-          else open(status);
-        }}>
-        <span className="status-dot" />{TASK_STATUS_LABELS[status]}
-      </button>
-      {highlight && <div className="ta35-label-popup" role="dialog" aria-label="Change status">
-        <div className="ta35-label-popup-options">
-          {statuses.map(item => <button type="button" key={item} tabIndex={highlight === item ? 0 : -1}
-            className={`ta35-label-popup-option${highlight === item ? ' is-selected' : ''}`}
-            onClick={() => {
-              close();
-              void commit(item, status);
-            }}>
-            <span className={`status-dot ${badgeClass(item)}`} />{TASK_STATUS_LABELS[item]}
-          </button>)}
-        </div>
-      </div>}
+      <ChoicePill name="status" tone={'status-pill status-' + status}
+        selected={choice(status)} options={statuses.map(choice)} highlighted={highlight ?? undefined}
+        trigger={{
+          'aria-label': `Status: ${TASK_STATUS_LABELS[status]}`,
+          'aria-expanded': !!highlight,
+          'aria-keyshortcuts': 'Alt+R',
+          title: 'Alt+R for Ready, hold to choose a status',
+          onClick(event) {
+            event.currentTarget.focus();
+            if (highlight) setHighlight(null);
+            else open(status);
+          },
+        }}
+        onPick={item => {
+          close();
+          void commit(item, status);
+        }} />
     </span>
   </>;
 }

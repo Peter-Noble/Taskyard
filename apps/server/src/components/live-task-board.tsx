@@ -1016,7 +1016,7 @@ function TaskEditor({
             >
               <span>Details</span>
             </button>
-            <StatusShortcut badgeClass={badgeClass} statuses={STATUSES} status={task.status} save={async status => {
+            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
               try {
                 return await patchTask({ status });
               } catch {
