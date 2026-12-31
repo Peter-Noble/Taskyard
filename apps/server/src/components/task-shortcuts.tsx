@@ -69,7 +69,8 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
   );
 }
 
-export function StatusShortcut({ statuses, status, save }: {
+export function StatusShortcut({ statuses, status, save, afterStatus }: {
+  afterStatus?: React.ReactNode;
   statuses: TaskStatus[];
   status: TaskStatus;
   save: (next: TaskStatus) => Promise<boolean>;
@@ -153,8 +154,6 @@ export function StatusShortcut({ statuses, status, save }: {
   }, [status, statuses, highlight]);
 
   return <>
-    {undo && status === undo.after && <button type="button" className="btn btn-sm"
-      onClick={() => void commit(undo.before)}>Undo status</button>}
     <span className="ta35-label-pill-wrap task-status-menu" ref={menu}
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setHighlight(null);
@@ -188,5 +187,8 @@ export function StatusShortcut({ statuses, status, save }: {
           void commit(item, status);
         }} />
     </span>
+    {afterStatus}
+    {undo && status === undo.after && <button type="button" className="btn btn-sm"
+      onClick={() => void commit(undo.before)}>Undo status</button>}
   </>;
 }

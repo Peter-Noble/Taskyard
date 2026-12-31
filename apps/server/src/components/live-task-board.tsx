@@ -705,9 +705,8 @@ function TaskDependencies({
   );
 }
 
-function useHeaderFit(taskId?: string) {
+function useHeaderFit(enabled: boolean, taskId?: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const enabled = useSearchParams().get('ta-85-design') === 'H';
 
   useLayoutEffect(() => {
     const row = ref.current;
@@ -758,7 +757,8 @@ function TaskEditor({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [files, setFiles] = useState<File[]>(() => drafts.get(taskId)?.files ?? []);
   const picker = useRef<HTMLInputElement>(null);
-  const headerRef = useHeaderFit(task?.id);
+  const headerDesign = useSearchParams().get('ta-85-design');
+  const headerRef = useHeaderFit(headerDesign === 'H', task?.id);
   const reviewing = task?.status === 'review';
   const [comment, setComment] = useState(() => drafts.get(taskId)?.text ?? '');
 
@@ -1001,6 +1001,18 @@ function TaskEditor({
     );
   }
 
+  const statusFirst = headerDesign === 'H' || headerDesign === 'F';
+  const detailsButton = (
+    <button
+      type="button"
+      className="task-view-details-toggle"
+      aria-label="Details"
+      aria-expanded={detailsOpen}
+      onClick={() => setDetailsOpen((open) => !open)}
+    >
+      <span>Details</span>
+    </button>
+  );
   const headerOpen = detailsOpen || Boolean(error);
 
   const labelValues: TaskLabelValues = {
@@ -1040,23 +1052,20 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
-            <button
-              type="button"
-              className="task-view-details-toggle"
-              aria-label="Details"
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen((open) => !open)}
-            >
-              <span>Details</span>
-            </button>
-            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
-              try {
-                return await patchTask({ status });
-              } catch {
-                setError('Could not update task status.');
-                return false;
-              }
-            }} />
+            {!statusFirst && detailsButton}
+            <StatusShortcut
+              afterStatus={statusFirst && detailsButton}
+              statuses={STATUSES}
+              status={task.status}
+              save={async status => {
+                try {
+                  return await patchTask({ status });
+                } catch {
+                  setError('Could not update task status.');
+                  return false;
+                }
+              }}
+            />
           </span>
         </div>
         {detailsOpen ? (

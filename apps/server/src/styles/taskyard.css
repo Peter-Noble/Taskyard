@@ -1880,7 +1880,6 @@ a:hover {
 }
 
 .chat-compose-input:focus {
-  outline: none;
   border-color: var(--fg);
 }
 
