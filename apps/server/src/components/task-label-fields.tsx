@@ -1,5 +1,6 @@
 'use client';
 
+import { ChoicePill } from './choice-pill';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { TaskPriority, TaskType } from '@taskyard/protocol';
 import {
@@ -332,7 +333,12 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
 
   const types = TASK_TYPES.filter(t => !allowedTypes || allowedTypes.includes(t.id));
   const priorities = [...TASK_PRIORITIES].reverse();
-  const Pill = onChange ? 'button' : 'span';
+  const typeChoice = (id: TaskType) => ({
+    id, label: taskTypeMeta(id).label, swatch: 'ta35-type-swatch ' + taskTypeMeta(id).swatch,
+  });
+  const priorityChoice = (id: TaskPriority | null) => ({
+    id, label: taskPriorityLabel(id), swatch: 'ta35-priority-swatch ' + taskPriorityTone(id),
+  });
   function pillProps(editor: 'type' | 'priority') {
     if (!onChange) return {};
     return {
@@ -365,85 +371,37 @@ export function TaskLabelPills<Priority extends TaskPriority | null>({
       <span onBlur={open === 'type' ? closeOnExit : undefined}
         className={showFieldLabels ? 'ta35-label-pill-wrap ta35-labels-field' : 'ta35-label-pill-wrap'}>
         {showFieldLabels && <label className="form-label" htmlFor={fieldId + '-type'}>Type</label>}
-        <Pill
-          id={showFieldLabels ? fieldId + '-type' : undefined}
-          aria-label={showFieldLabels ? `Type ${type.label}` : undefined}
-          {...pillProps('type')}
-          className={`ta35-label-pill ta35-label-pill-type ${type.swatch}${open === 'type' ? ' is-open' : ''}`}
-        >
-          <TypeSwatch typeId={value.taskType} />
-          {type.label}
-        </Pill>
-        {onChange && open === 'type' ? (
-          <div className="ta35-label-popup" role="dialog" aria-label="Change type">
-            <div className="ta35-label-popup-options">
-              {types.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`ta35-label-popup-option${value.taskType === t.id ? ' is-selected' : ''}`}
-                  onClick={() => {
-                    void onChange({ ...value, taskType: t.id });
-                    typeTrigger.current?.focus();
-                    setOpen(null);
-                  }}
-                >
-                  <span className={`ta35-type-swatch ${t.swatch}`} />
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        <ChoicePill name="type" tone={`ta35-label-pill-type ${type.swatch}`}
+          selected={typeChoice(value.taskType)}
+          options={types.map(t => typeChoice(t.id))}
+          trigger={onChange ? {
+            id: showFieldLabels ? fieldId + '-type' : undefined,
+            'aria-label': showFieldLabels ? `Type ${type.label}` : undefined,
+            ...pillProps('type'),
+          } : undefined}
+          onPick={id => {
+            void onChange?.({ ...value, taskType: id });
+            typeTrigger.current?.focus();
+            setOpen(null);
+          }} />
       </span>
 
       <span onBlur={open === 'priority' ? closeOnExit : undefined}
         className={showFieldLabels ? 'ta35-label-pill-wrap ta35-labels-field' : 'ta35-label-pill-wrap'}>
         {showFieldLabels && <label className="form-label" htmlFor={fieldId + '-priority'}>Priority</label>}
-        <Pill
-          id={showFieldLabels ? fieldId + '-priority' : undefined}
-          aria-label={showFieldLabels ? `Priority ${taskPriorityLabel(value.priority)}` : undefined}
-          {...pillProps('priority')}
-          className={`ta35-label-pill ta35-label-pill-priority ${priorityTone}${open === 'priority' ? ' is-open' : ''}`}
-        >
-          <PrioritySwatch priority={value.priority} />
-          {taskPriorityLabel(value.priority)}
-        </Pill>
-        {onChange && open === 'priority' ? (
-          <div className="ta35-label-popup" role="dialog" aria-label="Change priority">
-            <div className="ta35-label-popup-options">
-              {priorities.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`ta35-label-popup-option${value.priority === p.id ? ' is-selected' : ''}`}
-                  onClick={() => {
-                    void onChange({ ...value, priority: p.id as Priority });
-                    priorityTrigger.current?.focus();
-                    setOpen(null);
-                  }}
-                >
-                  <span className={`ta35-priority-swatch ${p.tone}`} aria-hidden="true" />
-                  {p.label}
-                </button>
-              ))}
-              {allowUnsetPriority ? (
-                <button
-                  type="button"
-                  className={`ta35-label-popup-option${value.priority === null ? ' is-selected' : ''}`}
-                  onClick={() => {
-                    void onChange({ ...value, priority: null as Priority });
-                    priorityTrigger.current?.focus();
-                    setOpen(null);
-                  }}
-                >
-                  <PrioritySwatch priority={null} />
-                  {taskPriorityLabel(null)}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        <ChoicePill name="priority" tone={`ta35-label-pill-priority ${priorityTone}`}
+          selected={priorityChoice(value.priority)}
+          options={[...priorities.map(p => priorityChoice(p.id)), ...(allowUnsetPriority ? [priorityChoice(null)] : [])]}
+          trigger={onChange ? {
+            id: showFieldLabels ? fieldId + '-priority' : undefined,
+            'aria-label': showFieldLabels ? `Priority ${taskPriorityLabel(value.priority)}` : undefined,
+            ...pillProps('priority'),
+          } : undefined}
+          onPick={id => {
+            void onChange?.({ ...value, priority: id as Priority });
+            priorityTrigger.current?.focus();
+            setOpen(null);
+          }} />
       </span>
 
       {showCategory && onChange ? (

@@ -6,7 +6,7 @@ const shortcuts = [
     ['Ctrl + Enter', 'Submit the New task form'],
     ['Alt + P', 'Switch projects. Type to filter, then use ↑ or ↓ and Enter.'],
     ['Alt + R', 'Set the selected task to Ready for agent'],
-    ['Hold Alt + R', 'Use ↑ or ↓ to choose a status. Release R to apply or press Esc to cancel.'],
+    ['Hold Alt + R', 'Use ↑ or ↓ to choose a status. Press Enter to apply or press Esc to cancel.'],
   ]],
   ['Task review', [
     ['Enter', 'Send nonblank feedback and return the task to Ready for agent'],
