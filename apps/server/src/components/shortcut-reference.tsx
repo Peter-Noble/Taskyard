@@ -11,7 +11,7 @@ const shortcuts = [
   ['Task review', [
     ['Enter', 'Send nonblank feedback and return the task to Ready for agent'],
     ['Shift + Enter', 'Insert a new line'],
-    ['Ctrl / ⌘ + Enter', 'Open the Ready to merge confirmation'],
+    ['Ctrl / ⌘ + Enter', 'Mark the task ready to merge'],
     ['Esc', 'Cancel and keep your draft'],
   ]],
   ['Search and editing', [

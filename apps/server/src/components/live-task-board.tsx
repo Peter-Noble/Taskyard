@@ -1201,7 +1201,7 @@ function TaskEditor({
           </div>}
           <ChatCommentComposer
             actions={reviewing ? (
-              <ReviewActions key={task.review_version} comment={comment} images={files.length} busy={commentBusy} submit={postComment} />
+              <ReviewActions key={task.review_version} comment={comment} busy={commentBusy} submit={postComment} />
             ) : undefined}
             attachments={{
               add: attach,
