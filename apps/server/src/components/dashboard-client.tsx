@@ -337,6 +337,9 @@ export function DashboardClient({ initialPanels }: { initialPanels?: PanelVisibi
             <option value="B">B · 24px controls</option>
             <option value="C">C · 84px headers</option>
             <option value="D">D · Single row when wide</option>
+            <option value="E">E · Type after title</option>
+            <option value="F">F · Assignee after title, status after category</option>
+            <option value="G">G · 84px with Details top right</option>
             <option value="original">Current</option>
           </select>
         )}
