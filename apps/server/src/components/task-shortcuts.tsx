@@ -1,3 +1,4 @@
+import { SearchPalette } from './search-dialog';
 import { useEffect, useRef, useState } from 'react';
 import type { Project, TaskStatus } from '@taskyard/protocol';
 import { TASK_STATUS_LABELS } from '@/lib/task-labels';
@@ -14,10 +15,10 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
   onNew: () => void;
   onNavigate: (id: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const lastRow = useRef<HTMLButtonElement | null>(null);
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+
   const matches = projects.filter(p => p.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   useEffect(() => {
@@ -27,9 +28,7 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
       if (event.repeat) return;
       if (event.code === 'KeyP') {
         setQuery('');
-        setIndex(0);
-        dialog.current?.showModal();
-        dialog.current?.querySelector('input')?.focus();
+        setOpen(true);
         return;
       }
       if (event.code === 'KeyN') {
@@ -58,29 +57,14 @@ export function TaskShortcuts({ projects, onProject, onNew, onNavigate }: {
     return () => document.removeEventListener('keydown', down);
   }, [onNew, onNavigate]);
 
-  function choose(project: Project) {
-    dialog.current?.close();
-    onProject(project.id);
-  }
-
+  if (!open) return null;
   return (
-    <dialog ref={dialog} className="task-project-picker" aria-label="Switch project">
-      <input className="form-input" placeholder="Find project…" aria-label="Find project"
-        value={query} onChange={event => { setQuery(event.target.value); setIndex(0); }}
-        onKeyDown={event => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === 'Enter' && matches[index]) choose(matches[index]);
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          event.preventDefault();
-          setIndex(Math.max(0, Math.min(matches.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1))));
-        }} />
-      {!matches.length && <p>No matching projects</p>}
-      {matches.map((project, i) => (
-        <button key={project.id} className={'btn ' + (index === i ? 'btn-primary' : '')}
-          ref={node => { if (node && index === i && dialog.current?.open) node.scrollIntoView({ block: 'nearest' }); }}
-          onClick={() => choose(project)}>{project.name}</button>
-      ))}
-    </dialog>
+    <SearchPalette label="Switch project" heading="Project search" placeholder="Find project…"
+      query={query} onQuery={setQuery} results={matches} onClose={() => setOpen(false)}
+      onSelect={project => { setOpen(false); onProject(project.id); }}
+      message={!matches.length && <p className="search-status">No matching projects</p>}
+      renderResult={project => <strong className="task-item-title">{project.name}</strong>}
+    />
   );
 }
 
