@@ -704,6 +704,36 @@ function TaskDependencies({
   );
 }
 
+function useHeaderFit(taskId?: string) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const details = row.querySelector<HTMLElement>('.task-view-details-toggle')!;
+    function fit() {
+      if (!row) return;
+      // Test the intrinsic single row before paint, even when currently wrapped.
+      row.setAttribute('data-single-row', '');
+      const right = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+      row.toggleAttribute('data-single-row', details.getBoundingClientRect().right <= right + 0.5);
+    }
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(row);
+    const content = new MutationObserver(fit);
+    content.observe(row, { childList: true, subtree: true, characterData: true });
+    document.fonts.addEventListener('loadingdone', fit);
+    return () => {
+      resize.disconnect();
+      content.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
+      row.removeAttribute('data-single-row');
+    };
+  }, [taskId]);
+  return ref;
+}
+
 function TaskEditor({
   drafts, questionDrafts, focusComment, onFocused,
   taskId,
@@ -726,6 +756,7 @@ function TaskEditor({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [files, setFiles] = useState<File[]>(() => drafts.get(taskId)?.files ?? []);
   const picker = useRef<HTMLInputElement>(null);
+  const headerRef = useHeaderFit(task?.id);
   const reviewing = task?.status === 'review';
   const [comment, setComment] = useState(() => drafts.get(taskId)?.text ?? '');
 
@@ -968,7 +999,17 @@ function TaskEditor({
     );
   }
 
-  const headerOpen = detailsOpen || Boolean(error);
+  const detailsButton = (
+    <button
+      type="button"
+      className="task-view-details-toggle"
+      aria-label="Details"
+      aria-expanded={detailsOpen}
+      onClick={() => setDetailsOpen((open) => !open)}
+    >
+      <span>Details</span>
+    </button>
+  );
 
   const labelValues: TaskLabelValues = {
     taskType: task.task_type,
@@ -978,8 +1019,8 @@ function TaskEditor({
 
   return (
     <div className="task-view" aria-label="Task detail">
-      <header className={`task-view-head${headerOpen ? ' is-open' : ''} has-label-pills`}>
-        <div className="task-view-top">
+      <header className="task-view-head">
+        <div className="task-view-top" ref={headerRef}>
           <div className="task-header-meta">
             <div className="task-view-heading">
               <TaskBackButton onBack={() => onSelectTask(task)} />
@@ -1007,23 +1048,19 @@ function TaskEditor({
             categorySuggestions={categorySuggestions}
           />
           <span className="task-view-top-actions">
-            <button
-              type="button"
-              className="task-view-details-toggle"
-              aria-label="Details"
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen((open) => !open)}
-            >
-              <span>Details</span>
-            </button>
-            <StatusShortcut statuses={STATUSES} status={task.status} save={async status => {
-              try {
-                return await patchTask({ status });
-              } catch {
-                setError('Could not update task status.');
-                return false;
-              }
-            }} />
+            <StatusShortcut
+              afterStatus={detailsButton}
+              statuses={STATUSES}
+              status={task.status}
+              save={async status => {
+                try {
+                  return await patchTask({ status });
+                } catch {
+                  setError('Could not update task status.');
+                  return false;
+                }
+              }}
+            />
           </span>
         </div>
         {detailsOpen ? (
