@@ -211,7 +211,20 @@ function listRecentActivity(db: TaskyardDb, taskId: string, limit = 50): TaskAct
       inArray(taskActivity.id, replies)))).orderBy(asc(taskActivity.id)).all()
     .filter(row => !recent.has(String(row.id))).map(formatTaskActivity);
   const history: TaskActivity[] = [...older];
+  // Cancel immediate reversals before folding corrections so the prior timestamp survives.
+  const retained: TaskActivity[] = [];
   for (const entry of entries) {
+    const previous = retained.at(-1);
+    if (entry.type === 'status_change' && previous?.type === 'status_change' &&
+        entry.from === previous.to && entry.to === previous.from &&
+        entry.actor === previous.actor &&
+        Date.parse(entry.created_at) - Date.parse(previous.created_at) <= 60 * 60 * 1000) {
+      retained.pop();
+    } else {
+      retained.push(entry);
+    }
+  }
+  for (const entry of retained) {
     const last = history.at(-1);
     if (
       entry.type === 'status_change' && last?.type === 'status_change' &&

@@ -36,6 +36,10 @@ describe('task board', () => {
         }).run();
       move('waiting', 'backlog', 1);
       move('backlog', 'in_progress', 3601);
+      const before = getTaskDetail(ctx.db, task.id)!.activity;
+      move('in_progress', 'completed', 3602);
+      move('completed', 'in_progress', 3603);
+      expect(getTaskDetail(ctx.db, task.id)!.activity).toEqual(before);
       move('in_progress', 'review', 7202);
       move('review', 'ready', 7203, 'Agent');
       ctx.db.insert(taskActivity).values({
