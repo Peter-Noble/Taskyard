@@ -73,6 +73,7 @@ export function SearchDialog({
   const openSearch = useCallback(() => {
     if (disabled || open) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setQuery('');
     setSearchAll(!scopeId);
     setError(null);
     setOpen(true);
