@@ -5165,17 +5165,18 @@ span.ta35-label-pill {
   .task-view-top-actions > .btn { grid-area: 3 / 1 / 4 / -1; justify-self: end; }
 }
 
-/* Hiding the side rails at the compact breakpoint must not restore the wide header. */
-@media (min-width: 1024px) {
-  @container (min-width: 960px) {
-    :root:has([data-header-preview="H"]) .task-view-top {
-      grid-template-columns: minmax(0, 1fr) fit-content(32%) auto minmax(0, 1fr);
-      .task-header-meta { grid-area: 1 / 1; padding-inline-end: 0; }
-      > .ta35-labels-pills { grid-row: 1; }
-      .task-status-menu { grid-row: 1; }
-      .task-view-details-toggle { grid-column: 4; }
-      .task-view-top-actions > .btn { grid-area: 2 / 4; }
-    }
+/* Equal side tracks center the badges until either side needs its natural width. */
+:root:has([data-header-preview="H"]) .task-view-top[data-single-row] {
+  grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr);
+  .task-header-meta { grid-area: 1 / 1; padding-inline-end: 0; }
+  > .ta35-labels-pills { grid-row: 1; }
+  .task-status-menu { grid-row: 1; }
+  .task-view-details-toggle { grid-column: 4; }
+
+  &:has(.task-view-top-actions > .btn) {
+    grid-template-columns: minmax(max-content, 1fr) max-content max-content minmax(max-content, 1fr) max-content;
+    .task-view-top-actions > .btn { grid-area: 1 / 4; }
+    .task-view-details-toggle { grid-column: 5; }
   }
 }
 
