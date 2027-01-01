@@ -147,6 +147,10 @@
   font-size: 17px;
 }
 
+.search-input-row input:focus {
+  outline: none;
+}
+
 .search-input-row input::placeholder {
   color: var(--muted);
 }
